@@ -1715,6 +1715,7 @@
           <div style="display:flex;align-items:center;gap:6px;margin-top:2px;" title="creatura (One Chord): apagado por defecto = One Chord de siempre (el mismo acorde repetido). Tildado, el acorde se toma como un SET modal (Creatura): el modo de la canción (ej. C7 = C mixolidio, C superlocrio…) y, con el slider Variantes, ese % de compases (menos el primero) toca un reemplazo: un acorde de ESA escala (concepto &quot;scale of chords&quot; de Barry Harris), apilado sobre un grado en terceras, cuartas o quintas según las casillas in3rds / in4ths / in5ths de Harmony (sin ninguna tildada, las tres). El grado se mueve por grados vecinos entre un reemplazo y el siguiente. Solo notas del modo. El bajo sigue en el acorde base."><label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--ink-muted);cursor:pointer;white-space:nowrap;"><input type="checkbox" id="oneChordCreaturaChk"> creatura</label><span style="font-size:12px;color:var(--ink-muted);white-space:nowrap;">Variantes</span><input type="range" id="oneChordVarSlider" min="0" max="100" value="50" step="1" style="flex:1;min-width:60px;" aria-label="Variantes (One Chord · creatura)"><span id="oneChordVarVal" style="font-size:12px;color:var(--ink-muted);min-width:34px;text-align:right;">50%</span></div>
 
           <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="partimentiBtn" type="button" title="Partimenti (experimental): el motor inventa un bajo (Regla de la octava ascendente/descendente, quintas descendentes, I–IV–V–I, esquemas galantes y cadencias simple/compuesta/doble) en una tonalidad mayor al azar y lo completa a 4 voces con conducción de voces (sin quintas ni octavas paralelas, la 7ª baja, la sensible sube): bajo en Bass, tenor y alto en Harmony, soprano con diminuciones en Melody. Al entrar pone Clavecín en los tres y Batería a 0%. Cada canción sortea un movimiento de tempo (Grave…Prestissimo). En el piano roll: cifra romana e inversión (V4/3, V6/4, I6...). Las opciones están en el desplegable de abajo. 🔀 / tecla G sortean otra canción.">🎹 Partimenti</button><button type="button" class="chip" data-radio-only="partimenti" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Partimenti" title="Radio (player): abre el mismo player del RADIO! pero limitado a Partimenti: cada canción nueva es de Partimenti (Next / Previous / Stop, historial, log y export iguales). Con la radio prendida en este modo, apretarlo de nuevo la detiene; para volver al sorteo entre todos los modos usá el botón RADIO!.">📻</button></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:var(--ink-muted);font-weight:700;" title="Partimenti Random ON (por defecto): el botón 🎹 Partimenti sortea las opciones de Partimenti. OFF: no las sortea, usa tus checkboxes y sliders (incluidos Intro y Form). Las notas cambian igual en cada canción. Las radios siguen sorteando.">Partimenti Random <span class="cc-switch sm" style="display:inline-flex;"><button type="button" id="partimentiRandomSwitch" role="switch" aria-checked="true" aria-label="Partimenti Random on/off"><span>ON</span></button></span></div>
           <details id="partimentiConfig" style="margin-top:4px;"><summary style="font-size:12px;color:var(--ink-muted);cursor:pointer;font-weight:700;" title="Config: todos los controles de Partimenti (celdas de bajo, esquemas, Cycles, Chromatism, Movimiento, etc.). Valen para 🎹 Partimenti y para Creatura+Partimenti / Chords+Partimenti. Cerrado por defecto.">⚙️ Config <span class="cc-switch sm" style="display:inline-flex;margin:0 0 0 8px;vertical-align:middle;"><button type="button" id="partimentiCfgSwitch" role="switch" aria-checked="true" aria-label="Partimenti Config on/off"><span>ON</span></button></span></summary><div style="padding:2px 0 2px 8px;"><div class="consola-field consola-instruments consola-stack" id="partimentiOpts" style="padding:0;border:0;background:transparent;" title="Partimenti: elegí qué celdas de bajo, esquemas galantes (Romanesca, Prinner, Meyer, Do-Re-Mi, Sol-Fa-Mi, Aprile, Jupiter, Pastorella, Fenaroli, Ponte, Passo Indietro, Quiescenza), cadencias (simple, compuesta, doble) y movimientos de tempo (Grave…Prestissimo) puede sortear. Sin tildar nada = todo."><div class="collapsible-content expanded" id="partimentiOptsBody" style="display:block;"></div></div></div></details>
           <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="jazzTunesBtn" type="button" title="JazzTunes (random choose): sortea una canción de la carpeta Band in a box SONGS (archivo MGU), toma sus acordes y su melodía y la arma con el motor: la melodía es la de la canción nota por nota, la armonía sale del motor siguiendo los acordes de la canción (tonos guía llevados por la voz más cercana; respeta Chord simultaneity, BlockwithMelody, wide.range), el bajo toca la raíz de cada acorde y la batería es la del motor con tus controles. Tempo y compás (4/4 o 3/4) = los de la canción; una canción = un coro. moreComping y bebopMelody, si los tenés prendidos, tocan sobre los acordes de la canción. 🔀 / tecla G rearman el acompañamiento de la misma canción; este botón sortea otra.">🎷 JazzTunes</button><button type="button" class="chip" data-radio-only="jazz" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo JazzTunes" title="Radio (player): abre el mismo player del RADIO! pero limitado a JazzTunes: cada canción nueva es de JazzTunes (Next / Previous / Stop, historial, log y export iguales). Con la radio prendida en este modo, apretarlo de nuevo la detiene; para volver al sorteo entre todos los modos usá el botón RADIO!.">📻</button></div>
           <select id="jazzSongSel" style="width:100%;max-width:100%;font-size:12px;" title="Canciones de la carpeta Band in a box SONGS (todos los archivos MG*/SG*, como presets). Auto = el botón 🎷 JazzTunes sortea una canción. Elegir una canción de la lista la carga y la reproduce ya (con los defaults de JazzTunes y Reharmonization); mientras haya una elegida, el botón 🎷 JazzTunes vuelve a armar ESA canción (otra reharmonización). Para volver a sortear, elegí Auto. Si el archivo es de una versión que el parser MGU todavía no verifica, avisa con un mensaje en vez de adivinar. Se puede escribir para saltar a un nombre."><option value="">Auto · sortear</option></select>
@@ -28177,6 +28178,7 @@ function runAnalysis() {
       document.addEventListener("change", function(e){ var t = e.target; if(t && (t.id === "consolaIntroChk" || t.id === "partimentiIntroChk")) autoIntro = false; });   // lo tocó el usuario
       function rollIntro(){
         if(autoIntro){ autoIntro = false; INTRO.set(false); }
+    if(window.__partFixed){ SL("Intro (RANDOM CHOOSE)", "Partimenti Random OFF: no se sortea"); return; }
         if(INTRO.on()){ SL("Intro (RANDOM CHOOSE)", "tildado a mano: no se sortea"); return; }
         if(Math.random() < 0.5){ INTRO.set(true); autoIntro = true; SL("Intro (RANDOM CHOOSE)", "sí (50%): 2–12 compases antes de la canción"); }
         else SL("Intro (RANDOM CHOOSE)", "no (50%)");
@@ -28188,7 +28190,8 @@ function runAnalysis() {
       function rollForm(kind){
         if(kind === "jazz"){ SL("Form (RANDOM CHOOSE)", "no se aplica en JazzTunes / Jazz.i.Tunes"); return; }
         if(window.__formNoRoll){ SL("Form (RANDOM CHOOSE)", "apagado (modo test): no se sortea"); return; }
-        var onNow = Math.random() < 0.75;
+        if(window.__partFixed){ SL("Form (RANDOM CHOOSE)", "Partimenti Random OFF: no se sortea"); return; }
+    var onNow = Math.random() < 0.75;
         ["consolaFormChk", "partimentiFormChk"].forEach(function(id){ var c = document.getElementById(id); if(c) c.checked = onNow; });
         SL("Form (RANDOM CHOOSE)", onNow ? "sí (75%): la canción lleva secciones (Intro, A, B / C / D, Coda)" : "no (25%)");
       }
@@ -29677,6 +29680,12 @@ function runAnalysis() {
     if(btnOC) btnOC.addEventListener("click", runOneChord);
     // 🎹 Partimenti (ver módulo PARTIMENTI): detiene lo que suene, inventa el bajo, lo realiza a 4 voces y lo reproduce.
     var btnPT = document.getElementById("partimentiBtn");
+    var swPR = document.getElementById("partimentiRandomSwitch");
+    if(swPR) swPR.addEventListener("click", function(){
+      var on = swPR.getAttribute("aria-checked") === "false";
+      swPR.setAttribute("aria-checked", on ? "true" : "false");
+      swPR.querySelector("span").textContent = on ? "ON" : "OFF";
+    });
     async function runPartimenti(radio){
       if(running) return;
       running = true;
@@ -29686,8 +29695,11 @@ function runAnalysis() {
         clickIfEnabled("consolaStopBtn");
         await wait(300);
         SLbegin(radio === true ? "Partimenti (RadioClassical)" : "Partimenti");
-        SLpartimenti(window.__partimenti.randomize());   // sortea disminución, MyCadences y esquemas galantes
-        rcPre("partimenti");
+        var fixed = radio !== true && !!swPR && swPR.getAttribute("aria-checked") === "false";   // Partimenti Random OFF (las radios siempre sortean)
+        if(fixed) SL("Partimenti sorteo", "OFF (Partimenti Random): valen tus controles");
+        else SLpartimenti(window.__partimenti.randomize());   // sortea disminución, MyCadences y esquemas galantes
+        window.__partFixed = fixed;                          // en OFF el RANDOM CHOOSE tampoco toca Intro ni Form
+        try { rcPre("partimenti"); } finally { window.__partFixed = false; }
         window.__partimenti.start();
         rcPost("partimenti");
         clickIfEnabled("consolaPlayBtn");
