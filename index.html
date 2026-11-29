@@ -1236,8 +1236,8 @@
     object-fit:cover;
     display:block;
   }
-  /* Shortcuts: mismo estilo que el "+" de arriba a la derecha, pero arriba a la izquierda */
-  .shortcuts-panel{position:fixed;left:env(safe-area-inset-left,0px);top:calc(env(safe-area-inset-top,0px) + 74px);z-index:100;display:flex;flex-direction:column;gap:6px;background:var(--surface);padding:12px;border:1px solid var(--line);border-left:0;border-radius:0 8px 8px 0;font-family:'JetBrains Mono',monospace;font-size:33px;letter-spacing:.06em;color:var(--ink-muted);transform:scale(.7);transform-origin:top left;}
+  /* Shortcuts: abajo a la izquierda (arriba quedaban tapados) */
+  .shortcuts-panel{position:fixed;left:env(safe-area-inset-left,0px);bottom:calc(env(safe-area-inset-bottom,0px) + 48px);z-index:100;display:flex;flex-direction:column;gap:6px;background:var(--surface);padding:12px;border:1px solid var(--line);border-left:0;border-radius:0 8px 8px 0;font-family:'JetBrains Mono',monospace;font-size:33px;letter-spacing:.06em;color:var(--ink-muted);transform:scale(.7);transform-origin:bottom left;}
   .shortcuts-panel.is-collapsed{padding:0;gap:0;width:32px;overflow:hidden;background:transparent;border:0;}
   .shortcuts-panel.is-collapsed .shortcuts-label,.shortcuts-panel.is-collapsed .shortcuts-list{display:none;}
   .shortcuts-header{display:flex;align-items:center;justify-content:space-between;gap:10px;}
@@ -1579,7 +1579,7 @@
 <!-- Fondo de página: avatar detrás del texto -->
 <div class="page-bg-avatar"></div>
 
-<!-- Panel de Shortcuts (a la izquierda, debajo del botón rosa + / − del piano roll) -->
+<!-- Panel de Shortcuts (abajo a la izquierda) -->
 <div class="shortcuts-panel is-collapsed" id="shortcutsPanel">
   <div class="shortcuts-header">
     <span class="shortcuts-label">Shortcuts</span>
@@ -18846,6 +18846,14 @@ function runAnalysis() {
           cs.forEach(function(c){ c.checked = picked.indexOf(c) >= 0; });
         });
       })();
+      // Ad libitum: no es un modo de figura (no usa el slider rubato): es el "Ad libitum (free)" de Tempo & Expression, para toda la canción y solo en Partimenti.
+      (function(){
+        var al = mk("label", LBL), ac = mk("input"); ac.type = "checkbox"; ac.id = "partimentiAdlib";
+        al.title = "Ad libitum: tempo libre y dinámica que respira en toda la canción, igual que Tempo & Expression > Ad libitum (free) de How to play (misma intensidad: su slider). Solo en Partimenti. No depende del slider rubato ni de Random.";
+        al.appendChild(ac); al.appendChild(document.createTextNode(" Ad libitum"));
+        ac.addEventListener("change", function(){ if(typeof EXPR !== "undefined") EXPR.reroll(); });
+        teg.lastChild.appendChild(al);
+      })();
       db.appendChild(teg);
       var rbl = mk("label", LBL); rbl.title = "Probabilidad de que una figura con 3 o más notas rápidas lleve rubato: 0 = ninguna (como siempre, default); 100 = todas. Vale desde la próxima canción (🔀 / G).";
       var rbr = mk("input"); rbr.type = "range"; rbr.min = 0; rbr.max = 100; rbr.step = 5; rbr.value = 0; rbr.id = "partimentiRubatoPct"; rbr.style.cssText = "width:110px;";
@@ -21071,6 +21079,7 @@ function runAnalysis() {
       var tw = EXPR.currentBase();
       if(tw && tw.on){
         var sel = document.getElementById("consolaExprSelect"), key = sel ? sel.value : "auto", BPB = BEATS_PER_BAR;
+        var pal = document.getElementById("partimentiAdlib"); if(pal && pal.checked && window.__partimenti && window.__partimenti.active) key = "adlib";
         var Lend = Math.min(T, Math.max(2 * BPB, 0.125 * T));
         if(key === "auto"){
           var P = EXPR.autoProfile();
@@ -24808,6 +24817,8 @@ function runAnalysis() {
     function currentBase(){
       var sel = document.getElementById("consolaExprSelect"), sl = document.getElementById("consolaExprSlider");
       var key = sel ? sel.value : "auto";
+      var pal = document.getElementById("partimentiAdlib");   // Partimenti > Time expression > Ad libitum
+      if(pal && pal.checked && window.__partimenti && window.__partimenti.active) key = "adlib";
       if(key === "auto") return currentAuto();
       var a = sl ? Math.max(0, Math.min(100, parseInt(sl.value, 10) || 0))/100 : 0;
       if(key === "none" || a <= 0 || !PRESETS[key]) return IDENT;
