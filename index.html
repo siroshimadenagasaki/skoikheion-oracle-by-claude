@@ -27863,6 +27863,7 @@ function runAnalysis() {
       // No cambia el Bajo a Acoustic Bass (eso queda solo para el click
       // manual): así el default del Bajo sigue siendo el de siempre.
       setTimeout(function(){
+        if(/[?&]noextras\b/.test(location.search)) return;   // ?noextras: tampoco cargar acá
         hifiChkEl.dataset.autoClick = "1";
         hifiChkEl.click();
         hifiChkEl.dataset.autoClick = "";
