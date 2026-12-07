@@ -9383,13 +9383,13 @@ function runAnalysis() {
     // compases — se llama una vez por generación (regenerateConsola),
     // así que cada Reproducir/Regenerar puede sortear una mezcla
     // distinta cuando "Mix time signatures" está tildado.
-    function recompute(override){
+    function recompute(override, mixOverride){   // mixOverride: mezcla partiendo de `override` (Partimenti)
       barBeatsArr = []; barStartArr = []; barCompoundArr = []; barLabelArr = [];
       var sigs;
-      if (override){
+      if (override && !mixOverride){
         sigs = [override];
-      } else if (mixEnabled()){
-        var custom = inputSig();
+      } else if (override || mixEnabled()){
+        var custom = override || inputSig();
         var pool = MIX_POOL.filter(function(s){ return s !== custom.label; });
         for(var i=pool.length-1;i>0;i--){ var j=randomInt(0,i); var t=pool[i]; pool[i]=pool[j]; pool[j]=t; }
         var howMany = randomInt(2,4); // entre 2 y 4 compases distintos, el tipeado incluido
@@ -9409,7 +9409,7 @@ function runAnalysis() {
       total = start;
       var statusEl = document.getElementById("consolaTimeSigStatus");
       if (statusEl){
-        statusEl.textContent = sigs.length>1
+        statusEl.textContent = (sigs.length>1 && !override)
           ? ("Mixing: " + sigs.map(function(s){ return s.label; }).join(", "))
           : "";
       }
@@ -18639,11 +18639,15 @@ function runAnalysis() {
         if(m && m.checked !== fmc.checked){ m.checked = fmc.checked; m.dispatchEvent(new Event("change", { bubbles: true })); }
       });
       if(fmc0) fmc0.addEventListener("change", function(){ fmc.checked = fmc0.checked; });   // y al revés
-      var tsw = mk("div", "display:flex;align-items:center;gap:6px;padding:4px 0 2px;font-weight:700;");
+      var tsw = mk("div", "display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 0 2px;font-weight:700;");
       tsw.appendChild(mk("span", null, "Time signature"));
       var tsn = mk("input"); tsn.id = "partimentiTSNum"; tsn.type = "text"; tsn.value = "4"; tsn.maxLength = 2; tsn.title = "Numerador (1-32)"; tsn.style.cssText = "width:40px;text-align:center;";
       var tsd = mk("input"); tsd.id = "partimentiTSDen"; tsd.type = "text"; tsd.value = "4"; tsd.maxLength = 2; tsd.title = "Denominador (1, 2, 4, 8 o 16)"; tsd.style.cssText = "width:40px;text-align:center;";
       tsw.appendChild(tsn); tsw.appendChild(mk("span", null, "/")); tsw.appendChild(tsd);
+      var tmk = mk("label", LBL + "font-weight:700;");
+      tmk.title = "Como Mix time signatures de Composer Configuration, pero para Partimenti: sortea entre 2 y 4 compases distintos (el de arriba siempre es candidato) y los reparte al azar compás por compás. Los acordes se reparten sobre el pulso (en 6/8, 9/8 y 12/8, de a negra con puntillo). Apagado por defecto. Vale desde la próxima canción (🔀 / G).";
+      var tmc = mk("input"); tmc.type = "checkbox"; tmc.id = "partimentiMixTS";
+      tmk.appendChild(tmc); tmk.appendChild(document.createTextNode(" Mix time signatures")); tsw.appendChild(tmk);
       spw.appendChild(tsw); b.appendChild(spw);
       // Textura de la armonía: select con el mismo estilo que los de presets de soundfont. Solo toca la pista Harmony (tenor + alto); vale desde la próxima canción.
       var txw = mk("div", "display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 0 8px;");
@@ -18930,6 +18934,17 @@ function runAnalysis() {
       else for(i = 0; i < c; i++) out.push(bt / c);
       return out;
     }
+    var SP_MIX = false;                      // Mix time signatures de Partimenti: los acordes caen sobre el pulso de cada compás
+    function spUnits(bar){ var u = RHYTHM.compound(bar) ? 1.5 : 1; return { u: u, k: Math.floor(RHYTHM.beats(bar) / u + 1e-9) }; }
+    function barCap(bar){ return SP_MIX ? Math.max(1, Math.min(4, spUnits(bar).k)) : spCap(RHYTHM.beats(bar)); }
+    function barSplit(bar, c){               // c acordes en el compás `bar`; con Mix: pulsos enteros (compuesto: 1,5), los primeros llevan el que sobra (5/4 en dos = 3+2)
+      if(!SP_MIX) return spSplit(RHYTHM.beats(bar), c);
+      var m = spUnits(bar), bt = RHYTHM.beats(bar), out = [], i, n = Math.max(1, Math.min(c, m.k));
+      if(n === 1) return [bt];
+      for(i = 0; i < n; i++) out.push((Math.floor(m.k / n) + (i < m.k % n ? 1 : 0)) * m.u);
+      out[n - 1] += bt - m.k * m.u;
+      return out;
+    }
     function spCounts(m, caps){              // reparte m acordes en los compases de una celda (1..cap cada uno); el último compás lleva los menos posibles
       var b = caps.length, i, last, rest, capSum, cnt, g;
       if(b === 1) return m <= caps[0] ? [m] : null;
@@ -18961,10 +18976,10 @@ function runAnalysis() {
       if(tot !== nBars) return null;
       for(j = 0; j < segs.length; j++){
         var caps = [], cnt, avg, kd;
-        for(i = 0; i < bars[j]; i++) caps.push(spCap(RHYTHM.beats(bar + i)));
+        for(i = 0; i < bars[j]; i++) caps.push(barCap(bar + i));
         cnt = spCounts(segs[j], caps); if(!cnt) return null;
         avg = segs[j] / bars[j]; kd = avg <= 1.25 ? "long" : (avg <= 2 ? "mid" : "busy");
-        for(i = 0; i < bars[j]; i++, bar++){ durPlan[bar] = spSplit(RHYTHM.beats(bar), cnt[i]); kind[bar] = kd; end[bar] = (i === bars[j] - 1); sec[bar] = j; }
+        for(i = 0; i < bars[j]; i++, bar++){ durPlan[bar] = barSplit(bar, cnt[i]); kind[bar] = kd; end[bar] = (i === bars[j] - 1); sec[bar] = j; }
       }
       return { durPlan: durPlan, kind: kind, end: end, sec: sec };
     }
@@ -19022,7 +19037,8 @@ function runAnalysis() {
     function build(){
       NUM_BARS = FORM.begin(desiredNumBars(true), false); // Form (How to play / Partimenti): suma los compases de Intro / B / C / D / Coda al largo de siempre (sin Form = el largo de siempre)
       var tsN = document.getElementById("partimentiTSNum"), tsD = document.getElementById("partimentiTSDen");
-      RHYTHM.recompute(tsN && tsD ? RHYTHM.parse(tsN.value + "/" + tsD.value) : null);   // compás propio de Partimenti (inválido → 4/4)
+      var mxEl2 = document.getElementById("partimentiMixTS"); SP_MIX = !!(mxEl2 && mxEl2.checked);
+      RHYTHM.recompute((tsN && tsD && RHYTHM.parse(tsN.value + "/" + tsD.value)) || RHYTHM.parse("4/4"), SP_MIX);   // compás propio de Partimenti (inválido → 4/4); nunca toma el de Composer Configuration
       TOTAL_BEATS = RHYTHM.total();
       var tempo = setTempo();     // antes de TEMPODENSITY.apply: ese módulo mira el tempo vigente al generar
       // Ritmo armónico de la canción (sorteo por canción): 1, 2 o 4 acordes por compás (acotado por los pulsos de cada compás).
@@ -19034,8 +19050,9 @@ function runAnalysis() {
         for(b0 = 0; b0 < NUM_BARS; b0++){
           var bt = RHYTHM.beats(b0), n0 = dens, pl = [], q0;
           if(bt < 2) n0 = 1; else if(bt < 4 && n0 === 4) n0 = 2;
-          for(q0 = 0; q0 < n0; q0++) pl.push(bt / n0);
-          durPlan.push(pl); N += n0;
+          if(SP_MIX) pl = barSplit(b0, n0);
+          else for(q0 = 0; q0 < n0; q0++) pl.push(bt / n0);
+          durPlan.push(pl); N += pl.length;
         }
       }
       if(!space) plainPlan();               // con Space el reparto se hace después de armar la canción (sigue las celdas reales)
@@ -19065,7 +19082,7 @@ function runAnalysis() {
         // Space: primero se arma la canción (cantidad de acordes ~1.3–2.2 por compás) y después se reparte en compases siguiendo las celdas:
         // cada celda ocupa compases enteros, el último compás de cada celda es final de frase (acorde largo) y dentro de la celda el patrón es parejo.
         var capTot = 0, tr, cpbS;
-        for(b0 = 0; b0 < NUM_BARS; b0++) capTot += spCap(RHYTHM.beats(b0));
+        for(b0 = 0; b0 < NUM_BARS; b0++) capTot += barCap(b0);
         for(tr = 0; tr < 8 && !spLay; tr++){
           cpbS = 1.3 + Math.random() * 0.9;
           N = Math.max(NUM_BARS, Math.min(capTot, Math.round(NUM_BARS * cpbS)));
@@ -19478,7 +19495,7 @@ function runAnalysis() {
         if(ctpBassN) ctpTxt += " · bajo: " + (ctpBassN.pass + ctpBassN.appr + ctpBassN.neigh + ctpBassN.fill) + " figuras (" + ctpBassN.pass + " paso, " + ctpBassN.appr + " aprox., " + ctpBassN.neigh + " bord., " + ctpBassN.fill + " relleno" + (ctpBassN.unfixed ? ", " + ctpBassN.unfixed + " salto sin arreglo" : "") + ")";
       }
       var sub = document.getElementById("consolaSongSets");
-      if(sub) sub.textContent = "(Partimenti · experimental · " + keyName + (chromaTrN ? (cycOn ? " · Cycles celdas " : " · Chromatism celdas ") + chromaTrN.map(function(d){ return (d > 0 ? "+" : "") + d; }).join(" ") : "") + (space ? " · Space" : "") + (ocmN !== null ? " · Movimientos " + ocmN : "") + (foxN !== null ? " · Fouxbourdon " + foxN : "") + (song.mod && song.stats.modCells ? " · Modulatorias " + song.stats.modCells : "") + (song.schemata && song.stats.schtCells ? " · Schemata " + song.stats.schtCells : "") + (song.cyc && song.mode !== "minor" ? " · Ciclos " + song.stats.cycCells + (song.stats.cycCells === 1 ? " ciclo" : " ciclos") : "") + (song.mycad ? " · MyCadences " + song.stats.myCells + (song.stats.myCells === 1 ? " celda" : " celdas") : "") + (song.rofo && song.stats.rofoSteps ? " · RofO " + Math.round(100 * song.stats.rofoVar / song.stats.rofoSteps) + "% variantes" : (song.rofo ? " · RofO" : "")) + " · " + (tempo.name ? tempo.name + " " : "") + "♩=" + tempo.bpm + " · dim " + dimPct + "%" + (tex ? " · textura " + tex.name + (texDblOn ? " + voces duplicadas" : "") : "") + (silPct !== 50 ? " · silences " + silPct + "%" : " · silences") + (muSilPlan ? " · musicSilence " + muSilPct + "% (" + muSilPlan.n + (muSilPlan.n === 1 ? " pausa" : " pausas") + (muSilPlan.n ? ", " + muSilPlan.sec.toFixed(1) + " s" : "") + ")" : "") + (innerN !== null ? " · internal_movement " + innerN + (innerN === 1 ? " figura" : " figuras") + " (" + innerDimN + " rápidas · dim interna " + innerDimPct + "%)" : "") + " · " + N + " acordes · " + dens + " por compás · " +
+      if(sub) sub.textContent = "(Partimenti · experimental · " + keyName + (chromaTrN ? (cycOn ? " · Cycles celdas " : " · Chromatism celdas ") + chromaTrN.map(function(d){ return (d > 0 ? "+" : "") + d; }).join(" ") : "") + (space ? " · Space" : "") + (SP_MIX ? " · Mix " + Array.from({ length: NUM_BARS }, function(_, b3){ return RHYTHM.label(b3); }).filter(function(v, i3, a3){ return a3.indexOf(v) === i3; }).join(", ") : "") + (ocmN !== null ? " · Movimientos " + ocmN : "") + (foxN !== null ? " · Fouxbourdon " + foxN : "") + (song.mod && song.stats.modCells ? " · Modulatorias " + song.stats.modCells : "") + (song.schemata && song.stats.schtCells ? " · Schemata " + song.stats.schtCells : "") + (song.cyc && song.mode !== "minor" ? " · Ciclos " + song.stats.cycCells + (song.stats.cycCells === 1 ? " ciclo" : " ciclos") : "") + (song.mycad ? " · MyCadences " + song.stats.myCells + (song.stats.myCells === 1 ? " celda" : " celdas") : "") + (song.rofo && song.stats.rofoSteps ? " · RofO " + Math.round(100 * song.stats.rofoVar / song.stats.rofoSteps) + "% variantes" : (song.rofo ? " · RofO" : "")) + " · " + (tempo.name ? tempo.name + " " : "") + "♩=" + tempo.bpm + " · dim " + dimPct + "%" + (tex ? " · textura " + tex.name + (texDblOn ? " + voces duplicadas" : "") : "") + (silPct !== 50 ? " · silences " + silPct + "%" : " · silences") + (muSilPlan ? " · musicSilence " + muSilPct + "% (" + muSilPlan.n + (muSilPlan.n === 1 ? " pausa" : " pausas") + (muSilPlan.n ? ", " + muSilPlan.sec.toFixed(1) + " s" : "") + ")" : "") + (innerN !== null ? " · internal_movement " + innerN + (innerN === 1 ? " figura" : " figuras") + " (" + innerDimN + " rápidas · dim interna " + innerDimPct + "%)" : "") + " · " + N + " acordes · " + dens + " por compás · " +
         song.stats.cells.map(function(c){ return core.CELL_NAME[c]; }).join(" → ") + " · " + labels.join(" ") + ctpTxt + ")";
       ["consolaPlayBtn", "consolaRegenPlayBtn"].forEach(function(id){
         var bt2 = document.getElementById(id); if(bt2) bt2.disabled = false;
@@ -19591,10 +19608,11 @@ function runAnalysis() {
       var cSub = subEl ? subEl.textContent : "", cRd = rdEl ? rdEl.textContent : "", cSol = solEl ? solEl.innerHTML : "";
       // 2) Partimenti con el mismo compás, tempo y largo (sin start(): no toca presets ni batería)
       var tsn = $("consolaTimeSigNum"), tsd = $("consolaTimeSigDen"), pn = $("partimentiTSNum"), pd = $("partimentiTSDen");
-      var auto = $("partimentiAutoTempo"), bn = $("consolaBarsNum");
-      var old = { pn: pn && pn.value, pd: pd && pd.value, auto: auto && auto.checked, bn: bn && bn.value };
+      var auto = $("partimentiAutoTempo"), bn = $("consolaBarsNum"), pmx = $("partimentiMixTS");
+      var old = { pn: pn && pn.value, pd: pd && pd.value, auto: auto && auto.checked, bn: bn && bn.value, mx: pmx && pmx.checked };
       if(pn && tsn) pn.value = tsn.value; if(pd && tsd) pd.value = tsd.value;
       if(auto) auto.checked = false;
+      if(pmx) pmx.checked = false;                                  // los dos motores comparten la grilla de compases
       if(bn) bn.value = String(formOn ? formBase : bars);   // con Form: el largo base (las secciones las suma Form, igual que en Creatura)
       var P, song;
       window.__formKeep = formOn;
@@ -19602,7 +19620,7 @@ function runAnalysis() {
       finally {
         window.__formKeep = false;
         if(pn && old.pn != null) pn.value = old.pn; if(pd && old.pd != null) pd.value = old.pd;
-        if(auto) auto.checked = old.auto; if(bn && old.bn != null) bn.value = old.bn;
+        if(auto) auto.checked = old.auto; if(pmx) pmx.checked = !!old.mx; if(bn && old.bn != null) bn.value = old.bn;
       }
       var okBars = (NUM_BARS === bars);
       RHYTHM.recompute(); TOTAL_BEATS = RHYTHM.total(); TRIPLETS.setActive(true);
