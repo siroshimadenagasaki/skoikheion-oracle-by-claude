@@ -1,0 +1,226 @@
+# PALABRAS DE LOS TÍTULOS DE CANCIONES (Stoikheion)
+# Una entrada por línea. Las líneas que empiezan con # se ignoran.
+# No cambies los nombres entre [corchetes].
+# Para sumar palabras propias alcanza con la sección [casa].
+
+[casa]
+# palabra  m|f  (agregar "plural" si es plural). Salen en ~35% de los títulos
+Stoikheion m
+pepuno m
+peperulo m
+clacli m
+Santino m
+pepuna f
+cachuelas f plural
+peperula f
+papines m plural
+Peteitos m plural
+Bezucos m plural
+Pepeludito m
+peludo m
+peluda f
+pelado m
+pelada f
+peponio m
+
+
+[es sustantivos]
+# palabra  m|f
+luna f
+río m
+espejo m
+jardín m
+motor m
+marea f
+brújula f
+ventana f
+farol m
+órbita f
+eco m
+puerto m
+sombra f
+tormenta f
+reloj m
+puente m
+horizonte m
+máquina f
+sueño m
+desierto m
+escalera f
+señal f
+estación f
+mapa m
+Stoikheion m
+clacli m
+Santino m
+Pepeludito m
+peponio m
+Verdat f
+
+
+[es adjetivos]
+# masculino, femenino
+silencioso, silenciosa
+dorado, dorada
+roto, rota
+eléctrico, eléctrica
+torcido, torcida
+hueco, hueca
+ardiente
+lejano, lejana
+de terciopelo
+inquieto, inquieta
+escondido, escondida
+lento, lenta
+errante
+quieto, quieta
+helado, helada
+eterno, eterna
+salvaje
+perdido, perdida
+secreto, secreta
+pepuno, pepuna
+peperulo, peperula
+peludo, peluda
+pelado, pelada
+
+[es lugares cortos]
+# para títulos cortos y de la casa
+al amanecer
+bajo la lluvia
+después de medianoche
+sobre el agua
+en órbita
+al borde
+
+[es lugares largos]
+# para títulos largos
+al amanecer
+bajo la lluvia
+después de medianoche
+sobre el agua
+en órbita
+al borde de la noche
+más allá del último horizonte
+bajo una luna prestada
+
+[es acciones]
+# "La luna que ..."
+olvidó el camino a casa
+aprendió a susurrar
+siguió contando las estrellas
+nunca dejó de soñar
+esperó a la marea
+siguió el último tren
+pintó el cielo en secreto
+recordó cada nombre
+
+[es conectores]
+# unen dos frases en títulos muy largos
+mientras
+hasta que
+aunque
+porque
+y luego
+
+[en sustantivos]
+# inglés
+Moon
+River
+Mirror
+Garden
+Engine
+Tide
+Compass
+Window
+Lantern
+Orbit
+Echo
+Harbor
+Shadow
+Storm
+Clock
+Bridge
+Horizon
+Machine
+Dream
+Desert
+Staircase
+Signal
+Season
+Map
+Stoikheion
+Clacli
+Santino
+Pepeludito
+Peponio
+
+[en adjetivos]
+# inglés
+Silent
+Golden
+Broken
+Midnight
+Electric
+Crooked
+Hollow
+Burning
+Distant
+Velvet
+Restless
+Paper
+Glass
+Hidden
+Slow
+Wandering
+Crimson
+Quiet
+Frozen
+Endless
+Fading
+Wild
+Lost
+Secret
+Pepuno
+Peperulo
+Peludo
+Pelado
+
+[en lugares cortos]
+# inglés
+at Dawn
+in the Rain
+after Midnight
+on the Water
+in Orbit
+at the Edge
+
+[en lugares largos]
+# inglés
+at dawn
+in the rain
+after midnight
+on the water
+in orbit
+at the edge of the night
+beyond the last horizon
+under a borrowed moon
+
+[en acciones]
+# inglés
+forgot the way home
+learned to whisper
+kept counting the stars
+never stopped dreaming
+waited for the tide
+followed the last train
+painted the sky in secret
+remembered every name
+
+[en conectores]
+# inglés
+while
+until
+because
+long before
+even when

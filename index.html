@@ -1552,7 +1552,7 @@
 </style>
 </head>
 <body>
-<div id="testBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#d00000;color:#fff;font:900 24px/1.2 system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 4px 6px">TEST 1</div>
+<div id="testBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#d00000;color:#fff;font:900 24px/1.2 system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 4px 6px">TEST 2</div>
 
 <!-- Indicador flotante de carga de SoundFonts (ver sf2Activate) -->
 <div class="sf2-load-overlay" id="sf2LoadOverlay">
@@ -6261,7 +6261,7 @@ const SF_EXTRA_DIR = "Extra v2";
 // Teléfono: solo los sonidos básicos (ni se cargan ni se descargan los extras). ?todo fuerza todo; ?noextras fuerza básicos en cualquier equipo.
 const SF_SOLO_BASICOS = /[?&]noextras\b/.test(location.search) ||
   (/iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) && !/[?&]todo\b/.test(location.search));
-document.getElementById("testBanner").textContent = "TEST 1 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
+document.getElementById("testBanner").textContent = "TEST 2 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
 const HIFI_MANIFEST_URL = SF_ROOT_DIR.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(SF_EXTRA_DIR) + "/manifest.json";
 // Fallback embebido si Soundfonts v2/Extra v2/manifest.json todavía no existe
 // en el repo o falla el fetch — mismo contenido que HIFI_FILES tenía
@@ -15941,6 +15941,46 @@ function runAnalysis() {
         return lbl ? (lbl.code + (lbl.name ? " " + lbl.name : "")) : "";
       } catch(e){ return ""; }
     }
+    // ---- Palabras editables: titulos.txt (raíz del repo). Pisa las listas de arriba, que quedan de respaldo ----
+    // Con red se lee siempre el archivo publicado (?stknet saltea el caché del service worker); sin red, la última copia leída.
+    // Una sección vacía o ausente deja la lista de respaldo.
+    function applyWords(txt){
+      var S = {}, cur = null;
+      txt.replace(/^﻿/, "").split(/\r?\n/).forEach(function(line){
+        var l = line.trim(), m;
+        if(!l || l.charAt(0) === "#") return;
+        if((m = l.match(/^\[(.+)\]$/))){ cur = S[m[1].trim().toLowerCase()] = []; return; }
+        if(cur && cur.indexOf(l) < 0) cur.push(l);   // sin repetidas: pickOther() no terminaría con una lista de entradas iguales
+      });
+      function list(name, old, parse){ var a = S[name]; return (a && a.length) ? (parse ? a.map(parse) : a) : old; }
+      function noun(l){
+        var w = l.split(/\s+/), pl = 0, g = "m";
+        if(w.length > 1 && /^plural$/i.test(w[w.length-1])){ w.pop(); pl = 1; }
+        if(w.length > 1 && /^[mf]$/i.test(w[w.length-1])) g = w.pop().toLowerCase();
+        return [w.join(" "), g, pl];
+      }
+      function adj(l){ var w = l.split(",").map(function(x){ return x.trim(); }); return [w[0], w[1] || w[0]]; }
+      HOUSE = list("casa", HOUSE, noun);
+      ES.noun = list("es sustantivos", ES.noun, noun);
+      ES.adj = list("es adjetivos", ES.adj, adj);
+      ES.where = list("es lugares cortos", ES.where);
+      WHERE_ES = list("es lugares largos", WHERE_ES);
+      ACT_ES = list("es acciones", ACT_ES);
+      CONN_ES = list("es conectores", CONN_ES);
+      EN.noun = list("en sustantivos", EN.noun);
+      EN.adj = list("en adjetivos", EN.adj);
+      EN.where = list("en lugares cortos", EN.where);
+      WHERE_EN = list("en lugares largos", WHERE_EN);
+      ACT_EN = list("en acciones", ACT_EN);
+      CONN_EN = list("en conectores", CONN_EN);
+    }
+    (function loadWords(){
+      var KEY = "stk-titulos";
+      fetch("titulos.txt?stknet=" + Date.now(), { cache: "no-store" })
+        .then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function(t){ applyWords(t); try { localStorage.setItem(KEY, t); } catch(e){} })
+        .catch(function(){ try { var t = localStorage.getItem(KEY); if(t) applyWords(t); } catch(e){} });
+    })();
     return {
       next: function(){
         var t, tries = 0;
