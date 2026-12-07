@@ -1552,6 +1552,7 @@
 </style>
 </head>
 <body>
+<div id="testBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#d00000;color:#fff;font:900 24px/1.2 system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 4px 6px">TEST 1</div>
 
 <!-- Indicador flotante de carga de SoundFonts (ver sf2Activate) -->
 <div class="sf2-load-overlay" id="sf2LoadOverlay">
@@ -6257,6 +6258,10 @@ const SF2_DEFAULT_PRESET = { bank: 0, preset: 0 }; // Steinway Grand
 // las rutas de SF_DEFAULT_FILES / SF_LEGACY_FILES / SF_ALWAYS_FILES.
 const SF_ROOT_DIR = "Soundfonts v2";
 const SF_EXTRA_DIR = "Extra v2";
+// Teléfono: solo los sonidos básicos (ni se cargan ni se descargan los extras). ?todo fuerza todo; ?noextras fuerza básicos en cualquier equipo.
+const SF_SOLO_BASICOS = /[?&]noextras\b/.test(location.search) ||
+  (/iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) && !/[?&]todo\b/.test(location.search));
+document.getElementById("testBanner").textContent = "TEST 1 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
 const HIFI_MANIFEST_URL = SF_ROOT_DIR.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(SF_EXTRA_DIR) + "/manifest.json";
 // Fallback embebido si Soundfonts v2/Extra v2/manifest.json todavía no existe
 // en el repo o falla el fetch — mismo contenido que HIFI_FILES tenía
@@ -7238,7 +7243,7 @@ Promise.resolve(sfDiscoverReady).catch(() => {}).then(() => {
   return Promise.all(sfAutoFiles().map((f) => sfLoadFontOnce(sfUrlForPath(SF_ROOT_DIR + "/" + f))));
 }).then(() => {
   // ?noextras en la URL → no cargar los extras al abrir (se cargan apretando loadExtra). Sin el parámetro, todo igual que antes.
-  if (/[?&]noextras\b/.test(location.search)) { sfLog("?noextras: extras NO se cargan al abrir"); return; }
+  if (SF_SOLO_BASICOS) { sfLog("solo básicos: extras NO se cargan al abrir"); return; }
   const b = document.getElementById("loadExtraBtn");
   if (b && !b.disabled) b.click();
 }).catch((err) => { console.error("Auto-load of extras:", err); });
@@ -7410,7 +7415,7 @@ window.__loadJingle = (function () {
   try { JINGLE_ON = localStorage.getItem("stoikJingle") === "1"; } catch (e) {}
   if (/[?&]jingle\b/.test(location.search)) JINGLE_ON = true;
   var disabled = !JINGLE_ON || window.__midiOnly || SF2_IS_LOCAL_FILE || /[?&]nojingle\b/.test(location.search);
-  var NOEXTRAS = /[?&]noextras\b/.test(location.search);
+  var NOEXTRAS = SF_SOLO_BASICOS;
   var audio = null, blobUrl = "", ready = false, playing = false, pending = false, stopped = disabled, loggedBlock = false, hintEl = null;
   var baseDone = false, extrasDone = false, baseDoneAt = 0, t0 = 0, poll = 0;
   var GESTURES = ["click", "touchend", "keydown", "mousedown"];
@@ -27863,7 +27868,7 @@ function runAnalysis() {
       // No cambia el Bajo a Acoustic Bass (eso queda solo para el click
       // manual): así el default del Bajo sigue siendo el de siempre.
       setTimeout(function(){
-        if(/[?&]noextras\b/.test(location.search)) return;   // ?noextras: tampoco cargar acá
+        if(SF_SOLO_BASICOS) return;   // solo básicos: tampoco cargar acá
         hifiChkEl.dataset.autoClick = "1";
         hifiChkEl.click();
         hifiChkEl.dataset.autoClick = "";
@@ -28175,7 +28180,7 @@ function runAnalysis() {
                 ["comping2", keyb.concat(gtr, pads), 0.5], ["drum", kits, 0.3]];
       }
       function rollVoices(kind){
-        if(typeof sfExtrasAllReady === "function" && !sfExtrasAllReady()){
+        if(!SF_SOLO_BASICOS && typeof sfExtrasAllReady === "function" && !sfExtrasAllReady()){   // en solo básicos se sortea entre los básicos (sfPickable no deja entrar otros)
           var rs = (typeof loadExtraSummary === "function") ? loadExtraSummary() : null;
           SL("Voces (RANDOM CHOOSE)", "no se sortea: los extras todavía no terminaron de cargar" + (rs ? " (" + rs.ok + "/" + rs.total + ")" : "")); return;
         }
@@ -31196,6 +31201,10 @@ function runAnalysis() {
       var treeText = await tr.text(), tree = JSON.parse(treeText);
       if (tree.truncated) throw new Error("la lista de archivos de GitHub llegó incompleta");
       var items = (tree.tree || []).filter(function (it) { return it.type === "blob"; }).map(function (it) { return { p: it.path, k: wanted(it.path), n: it.size || 0 }; }).filter(function (it) { return it.k; });
+      if (SF_SOLO_BASICOS) {   // de los .sf2, solo los que la app carga al abrir
+        var basicos = sfAutoFiles().map(function (f) { return SF_ROOT_DIR + "/" + f; });
+        items = items.filter(function (it) { return it.k !== "sf2" || basicos.indexOf(it.p) !== -1; });
+      }
       var sf = items.filter(function (it) { return it.k === "sf2"; }), rest = items.filter(function (it) { return it.k === "file"; });
       var total = items.reduce(function (s, it) { return s + it.n; }, 0);
       if (!sf.length) throw new Error("la lista de archivos no trae ningún .sf2");
