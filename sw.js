@@ -4,7 +4,7 @@
 // Para traer la versión nueva (código + todos los archivos): botón "Reload sounds and code" en la pestaña Tools.
 // (Los .sf2 NO pasan por acá: los guarda IndexedDB en el index.)
 // El caché 'stk-offline' es PERSISTENTE: cambiar este archivo no borra lo que bajó el botón.
-// VERSIÓN: TEST 2 (cambiar este número al publicar hace que el teléfono tome el index.html nuevo sin el botón Reload).
+// VERSIÓN: TEST 3 (cambiar este número al publicar hace que el teléfono tome el index.html nuevo sin el botón Reload).
 const CACHE = 'stk-offline';
 const PRECACHE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const FONT_HOSTS = /(^|\.)(fonts\.googleapis|fonts\.gstatic)\.com$/;
