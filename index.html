@@ -1747,10 +1747,12 @@
           <div id="creaPartLead" style="display:flex;flex-wrap:wrap;gap:4px 10px;padding:0 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="PartimentiLeading: el motor es Partimenti (bajo + 4 voces) y Creatura aparece según la mezcla elegida (mixbysection / Totalfusion / Layers). Es el comportamiento de siempre."><input type="checkbox" id="creaPartLeadP" checked> PartimentiLeading</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="CreaturaLeading: el motor es Creatura (sets) y Partimenti entra como ornamentación según la mezcla elegida. mixbysection: la mayoría de los bloques de 4 compases son de Creatura y ~25% de Partimenti. Totalfusion: Creatura intacta + las figuras de Partimenti (pasos, bordaduras, giros, apoyaturas) llevadas al set de cada compás, en Melody n2. Layers: Creatura completa + soprano y Melody n2 de Partimenti con diminuciones (llevados al set) en Melody n3."><input type="checkbox" id="creaPartLeadC"> CreaturaLeading</label></div>
           <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="chorPartBtn" type="button" title="Chords+Partimenti (modo test): igual que Creatura+Partimenti, pero la base es ChordS (acordes de la base) en vez de Creatura. Arma una canción de ChordS y una de Partimenti (bajo + 4 voces) con el mismo largo, compás y tempo y las combina según el checkbox elegido. Apaga Mix time signatures (los dos motores comparten la grilla de compases). La batería es la de ChordS. Partimenti se transporta a la tónica del primer acorde. 🔀 / tecla G vuelven a Creatura común.">🪄🎹 Chords+Partimenti (test)</button><button type="button" class="chip" data-radio-only="chorpart" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Chords+Partimenti" title="Radio (player): abre el mismo player del RADIO! pero limitado a Chords+Partimenti (test): cada canción nueva es de Chords+Partimenti, con el checkbox de mezcla sorteado (mixbysection / Totalfusion / Layers, 33% cada uno). Next / Previous / Stop, historial, log y export iguales. Con la radio prendida en este modo, apretarlo de nuevo la detiene; para volver al sorteo entre todos los modos usá el botón RADIO!.">📻</button></div>
           <div id="chorPartModes" style="display:flex;flex-wrap:wrap;gap:4px 10px;padding:2px 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="mixbysection: bloques de 4 compases; cada bloque sale entero de ChordS o de Partimenti (50/50, siempre al menos uno de cada uno)."><input type="checkbox" id="chorPartBySection" checked> mixbysection</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Totalfusion: bajo, tenor/alto, soprano y Melody n2 de Partimenti, con cada nota llevada a la nota más cercana del acorde que ChordS sorteó para ese compás."><input type="checkbox" id="chorPartTotal"> Totalfusion</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Layers: el bajo es el de Partimenti (partimento) y la armonía, la melodía y lo demás son los de ChordS, en todos los compases."><input type="checkbox" id="chorPartLayers"> Layers</label></div>
-          <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="jazzCreaBtn" type="button" title="Jazz+Creatura (modo test): toma una canción de JazzTunes o Jazz.i.Tunes (mandan sus acordes, largo, compás, tempo y batería) y la mezcla con Creatura según el checkbox. Si elegiste un tema en el selector de JazzTunes / Jazz.i.Tunes, usa ese. 🔀 / tecla G vuelven a la canción de jazz sola.">🎷🪄 Jazz+Creatura (test)</button><button type="button" class="chip" data-radio-only="jazzcrea" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Jazz+Creatura" title="Radio (player): el mismo player, limitado a Jazz+Creatura. Cada canción nueva sortea la canción de jazz y la mezcla (mixbysection / Totalfusion / Layers). Apretarlo de nuevo la detiene.">📻</button></div>
+          <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="jazzCreaBtn" type="button" title="Jazz+Creatura (modo test): toma una canción de JazzTunes o Jazz.i.Tunes (mandan sus acordes, largo, compás, tempo y batería) y la mezcla con Creatura según el checkbox. Si elegiste una canción en el selector de abajo, usa esa. 🔀 / tecla G vuelven a la canción de jazz sola.">🎷🪄 Jazz+Creatura (test)</button><button type="button" class="chip" data-radio-only="jazzcrea" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Jazz+Creatura" title="Radio (player): el mismo player, limitado a Jazz+Creatura. Cada canción nueva sortea la canción de jazz y la mezcla (mixbysection / Totalfusion / Layers). Apretarlo de nuevo la detiene.">📻</button></div>
           <div id="jazzCreaModes" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="mixbysection: bloques de 4 compases; el primero es el jazz y los demás salen enteros del jazz o de Creatura (50/50, al menos uno de Creatura)."><input type="checkbox" id="jazzCreaBySection" checked> mixbysection</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Totalfusion: armonía y bajo de Creatura llevados a los acordes de la canción; melodía del jazz, y Creatura contesta donde calla."><input type="checkbox" id="jazzCreaTotal"> Totalfusion</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Layers: la armonía es de Creatura (sets) y la melodía, el bajo y la batería son del jazz."><input type="checkbox" id="jazzCreaLayers"> Layers</label><select id="jazzCreaSrc" style="font-size:12px;" aria-label="Fuente de la canción de jazz" title="De dónde sale la canción de jazz"><option value="">jazz: al azar</option><option value="jazz">JazzTunes</option><option value="jazzi">Jazz.i.Tunes</option></select></div>
-          <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="jazzPartBtn" type="button" title="Jazz+Partimenti (modo test): toma una canción de JazzTunes o Jazz.i.Tunes (mandan sus acordes, largo, compás, tempo y batería) y la mezcla con Partimenti según el checkbox. Si elegiste un tema en el selector de JazzTunes / Jazz.i.Tunes, usa ese. 🔀 / tecla G vuelven a la canción de jazz sola.">🎷🎹 Jazz+Partimenti (test)</button><button type="button" class="chip" data-radio-only="jazzpart" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Jazz+Partimenti" title="Radio (player): el mismo player, limitado a Jazz+Partimenti. Cada canción nueva sortea la canción de jazz y la mezcla (mixbysection / Totalfusion / Layers). Apretarlo de nuevo la detiene.">📻</button></div>
+          <select id="jazzCreaSong" style="width:100%;max-width:100%;font-size:12px;" aria-label="Canción de Jazz+Creatura" title="Canciones de JazzTunes y de Jazz.i.Tunes (según la fuente elegida arriba). Auto = el botón sortea una. Elegir una la carga y la reproduce ya; mientras haya una elegida, el botón y su 📻 hacen el proceso random solo sobre ESA canción. Para volver a sortear, elegí Auto."><option value="">Auto · sortear</option></select>
+          <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="jazzPartBtn" type="button" title="Jazz+Partimenti (modo test): toma una canción de JazzTunes o Jazz.i.Tunes (mandan sus acordes, largo, compás, tempo y batería) y la mezcla con Partimenti según el checkbox. Si elegiste una canción en el selector de abajo, usa esa. 🔀 / tecla G vuelven a la canción de jazz sola.">🎷🎹 Jazz+Partimenti (test)</button><button type="button" class="chip" data-radio-only="jazzpart" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Jazz+Partimenti" title="Radio (player): el mismo player, limitado a Jazz+Partimenti. Cada canción nueva sortea la canción de jazz y la mezcla (mixbysection / Totalfusion / Layers). Apretarlo de nuevo la detiene.">📻</button></div>
           <div id="jazzPartModes" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="mixbysection: bloques de 4 compases; el primero es el jazz y los demás salen enteros del jazz o de Partimenti (50/50, al menos uno de Partimenti)."><input type="checkbox" id="jazzPartBySection" checked> mixbysection</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Totalfusion: armonía y bajo de Partimenti llevados a los acordes de la canción; melodía del jazz, y Partimenti contesta donde calla."><input type="checkbox" id="jazzPartTotal"> Totalfusion</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Layers: el bajo es de Partimenti (llevado a los acordes) y la armonía, la melodía y la batería son del jazz."><input type="checkbox" id="jazzPartLayers"> Layers</label><select id="jazzPartSrc" style="font-size:12px;" aria-label="Fuente de la canción de jazz" title="De dónde sale la canción de jazz"><option value="">jazz: al azar</option><option value="jazz">JazzTunes</option><option value="jazzi">Jazz.i.Tunes</option></select></div>
+          <select id="jazzPartSong" style="width:100%;max-width:100%;font-size:12px;" aria-label="Canción de Jazz+Partimenti" title="Canciones de JazzTunes y de Jazz.i.Tunes (según la fuente elegida arriba). Auto = el botón sortea una. Elegir una la carga y la reproduce ya; mientras haya una elegida, el botón y su 📻 hacen el proceso random solo sobre ESA canción. Para volver a sortear, elegí Auto."><option value="">Auto · sortear</option></select>
         </div>
         <button class="chip" id="composeBtn" type="button" title="Como CreaturA pero con TU set y TU compás: con el set elegido en el reloj/piano (2+ notas) y el time signature que dejaste escrito, sortea los sliders, el tempo y los presets al azar (como CreaturA), no cambia el set, no mezcla compases, y toca una variación nueva en primer plano. Sin set elegido, sortea uno con la misma regla de CreaturA (sets del índice por jerarquía); cada vez que lo apretás de nuevo, sortea otro set distinto (un set que elegiste vos a mano se respeta).">🎹 Compose</button>
         <button class="chip" id="clearBtn">Clear</button>
@@ -6315,7 +6317,7 @@ const SF_EXTRA_DIR = "Extra v2";
 // Teléfono: solo los sonidos básicos (ni se cargan ni se descargan los extras). ?todo fuerza todo; ?noextras fuerza básicos en cualquier equipo.
 const SF_SOLO_BASICOS = /[?&]noextras\b/.test(location.search) ||
   (/iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) && !/[?&]todo\b/.test(location.search));
-document.getElementById("testBanner").textContent = "TEST 5 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
+document.getElementById("testBanner").textContent = "TEST 6 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
 const HIFI_MANIFEST_URL = SF_ROOT_DIR.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(SF_EXTRA_DIR) + "/manifest.json";
 // Fallback embebido si Soundfonts v2/Extra v2/manifest.json todavía no existe
 // en el repo o falla el fetch — mismo contenido que HIFI_FILES tenía
@@ -30058,6 +30060,7 @@ function runAnalysis() {
         selJT.options[0].textContent = "Auto · sortear (" + files.length + " canciones)";
         if(keep) selJT.value = keep;
         jtListOk = true;
+        jxFill();
       }).catch(function(e){
         selJT.options[0].textContent = "Auto · sortear (lista no disponible: " + (e && e.message ? e.message : "error") + ")";
       });
@@ -30065,7 +30068,7 @@ function runAnalysis() {
     if(selJT){
       jtFill();
       selJT.addEventListener("focus", function(){ if(!jtListOk) jtFill(); });
-      selJT.addEventListener("change", function(){ if(selJT.value) runJazzTunes(); });
+      selJT.addEventListener("change", function(){ if(selJT.value && !window.__favApplying) runJazzTunes(); });
     }
     // Defaults de 🎷 JazzTunes: cada vez que se aprieta el botón (canción nueva) fija estos controles; 🔀 / tecla G no los tocan (ahí valen tus cambios a mano).
     //   Reharmonization on y 50% · Tempo & Expression = None (strict tempo) 0% · Chromatism 100% · Chords 100% · 24 bars, 12 bars y Random 4–48 sin tildar ·
@@ -30109,14 +30112,41 @@ function runAnalysis() {
       var b = JX[k].boxes;
       return (b[1] && b[1].checked) ? "total" : ((b[2] && b[2].checked) ? "layers" : "section");
     }
-    function jxPick(k, useSel){
-      var el = document.getElementById(JX[k].pfx + "Src"), src = (el && el.value) || (Math.random() < 0.5 ? "jazz" : "jazzi");
-      var sel = src === "jazzi" ? selJI : selJT, only = (useSel && sel && sel.value) ? sel.value : undefined;
+    // Selector de canción de cada mezcla: las listas de JazzTunes y Jazz.i.Tunes (valor "jazz:archivo" / "jazzi:posición"), filtradas por la fuente.
+    function jxVal(k, what){ var e = document.getElementById(JX[k].pfx + what); return (e && e.value) || ""; }
+    function jxKey(k){ return jxVal(k, "Song") + "|" + jxVal(k, "Src"); }
+    function jxFill(){
+      Object.keys(JX).forEach(function(k){
+        var sel = document.getElementById(JX[k].pfx + "Song"); if(!sel) return;
+        var keep = sel.value, only = jxVal(k, "Src");
+        while(sel.lastChild && sel.lastChild !== sel.options[0]) sel.removeChild(sel.lastChild);
+        [["jazz", "JazzTunes", selJT], ["jazzi", "Jazz.i.Tunes", selJI]].forEach(function(L){
+          if((only && only !== L[0]) || !L[2] || L[2].options.length < 2) return;
+          var g = document.createElement("optgroup"); g.label = L[1];
+          Array.prototype.slice.call(L[2].options, 1).forEach(function(o){ var c = document.createElement("option"); c.value = L[0] + ":" + o.value; c.textContent = o.textContent; g.appendChild(c); });
+          sel.appendChild(g);
+        });
+        sel.value = keep;
+        if(sel.selectedIndex < 0) sel.value = "";
+      });
+    }
+    Object.keys(JX).forEach(function(k){
+      var sel = document.getElementById(JX[k].pfx + "Song"), src = document.getElementById(JX[k].pfx + "Src");
+      if(src) src.addEventListener("change", jxFill);
+      if(sel) sel.addEventListener("change", function(){ if(sel.value && !window.__favApplying) runJazzMix(k); });
+    });
+    function jxPick(k){
+      var v = jxVal(k, "Song"), i = v.indexOf(":");
+      var src = i > 0 ? v.slice(0, i) : (jxVal(k, "Src") || (Math.random() < 0.5 ? "jazz" : "jazzi"));
+      var only = i > 0 ? v.slice(i + 1) : undefined;
       return src === "jazzi" ? window.__jazzTunes.pickIReal(only) : window.__jazzTunes.pick(only);
     }
+    // canción precargada para el 📻: solo vale si el selector y la fuente no cambiaron desde que se pidió
+    function jxPre(k){ var p = window.__jxPre; return (p && p.k === k && p.key === jxKey(k) && p.P) || null; }
     function jxPrefetch(k){
-      window.__jxPre = { k: k, busy: true };
-      jxPick(k, false).then(function(P){ window.__jxPre = { k: k, P: P }; }, function(){ window.__jxPre = null; });
+      var key = jxKey(k);
+      window.__jxPre = { k: k, key: key, busy: true };
+      jxPick(k).then(function(P){ window.__jxPre = { k: k, key: key, P: P }; }, function(){ window.__jxPre = null; });
     }
     function jxBuild(k, P, rnd){
       var X = JX[k], mode = jxMode(k, rnd);
@@ -30143,7 +30173,7 @@ function runAnalysis() {
         if(typeof window.__rollToFront === "function") window.__rollToFront();
         clickIfEnabled("consolaStopBtn");
         if(b) b.disabled = true;
-        var pr = jxPick(k, fromMix !== true);
+        var pr = jxPick(k);
         pr.catch(function(){});
         await wait(300);
         var P;
@@ -30163,7 +30193,7 @@ function runAnalysis() {
     }
     // vuelta nueva del 📻 (sin esperar red: usa la canción precargada o, si no llegó, otra mezcla de la actual)
     function jxRadio(k){
-      var pre = window.__jxPre, P = (pre && pre.k === k && pre.P) || window.__jazzTunes.song;
+      var P = jxPre(k) || window.__jazzTunes.song;
       if(!P) return;
       window.__radioMixLast = k;
       jxBuild(k, P, true);
@@ -30231,6 +30261,7 @@ function runAnalysis() {
         selJI.options[0].textContent = "Auto · sortear (" + list.length + " temas)";
         if(keep) selJI.value = keep;
         jiListOk = true;
+        jxFill();
       }).catch(function(e){
         selJI.options[0].textContent = "Auto · sortear (lista no disponible: " + (e && e.message ? e.message : "error") + ")";
       });
@@ -30238,7 +30269,7 @@ function runAnalysis() {
     if(selJI){
       jiFill();
       selJI.addEventListener("focus", function(){ if(!jiListOk) jiFill(); });
-      selJI.addEventListener("change", function(){ if(selJI.value) runJazziTunes(); });
+      selJI.addEventListener("change", function(){ if(selJI.value && !window.__favApplying) runJazziTunes(); });
     }
     async function runJazziTunes(fromMix){
       if(running) return;
@@ -30427,7 +30458,7 @@ function runAnalysis() {
         // Limitado a JazzTunes / Jazz.i.Tunes y la canción precargada todavía no llegó: se espera a que cargue (el sorteo no puede salirse del modo).
         if(RP.only === "jazz" && !(window.__jazzPre && window.__jazzPre.P)){ try { window.__jazzPre = { P: await window.__jazzTunes.pick() }; } catch(_e){} }
         if(RP.only === "jazzi" && !(window.__jazziPre && window.__jazziPre.P)){ try { window.__jazziPre = { P: await window.__jazzTunes.pickIReal() }; } catch(_e){} }
-        if(JX[RP.only] && !(window.__jxPre && window.__jxPre.k === RP.only && window.__jxPre.P)){ try { window.__jxPre = { k: RP.only, P: await jxPick(RP.only, false) }; } catch(_e){} }
+        if(JX[RP.only] && !jxPre(RP.only)){ try { window.__jxPre = { k: RP.only, key: jxKey(RP.only), P: await jxPick(RP.only) }; } catch(_e){} }
         if(typeof window.consolaStopPlayback === "function") window.consolaStopPlayback();
         window.__radioNext("mix");
         clickIfEnabled("consolaPlayBtn");
@@ -30731,7 +30762,7 @@ function runAnalysis() {
     });
     document.addEventListener("click", function(e){
       var t = e.target;
-      if(!window.__radioBusy && t && t.closest && t.closest("#commonChordsBtn,#oneChordBtn,#creaturaBtn,#creaturaBellaBtn,#creaturaIntervalicBtn,#creaturaOneSetBtn,#partimentiBtn,#creaPartBtn,#chorPartBtn,#jazzCreaBtn,#jazzPartBtn,#jazzTunesBtn,#jazzSongSel,#jazziTunesBtn,#jazziSongSel,#composeBtn,#clearBtn,#multiSetsRandomFillBtn,#multiSetsComposeBtn,#multiSetsMemBtn2,#consolaRadioBtn,#consolaRadioClassicalBtn")) mixSet(false);
+      if(!window.__radioBusy && t && t.closest && t.closest("#commonChordsBtn,#oneChordBtn,#creaturaBtn,#creaturaBellaBtn,#creaturaIntervalicBtn,#creaturaOneSetBtn,#partimentiBtn,#creaPartBtn,#chorPartBtn,#jazzCreaBtn,#jazzPartBtn,#jazzCreaSong,#jazzPartSong,#jazzTunesBtn,#jazzSongSel,#jazziTunesBtn,#jazziSongSel,#composeBtn,#clearBtn,#multiSetsRandomFillBtn,#multiSetsComposeBtn,#multiSetsMemBtn2,#consolaRadioBtn,#consolaRadioClassicalBtn")) mixSet(false);
     }, true);
     // Cualquier otro modo automático (Creaturas, Compose, Clear, CommonChords, RadioCreaturaMode) saca de RadioClassicalMode.
     document.addEventListener("click", function(e){
