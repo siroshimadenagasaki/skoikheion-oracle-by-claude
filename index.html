@@ -1553,7 +1553,7 @@
 </style>
 </head>
 <body>
-<div id="testBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#d00000;color:#fff;font:900 24px/1.2 system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 4px 6px">TEST 4</div>
+<div id="testBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#d00000;color:#fff;font:900 24px/1.2 system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 4px 6px">TEST 5</div>
 
 <!-- Indicador flotante de carga de SoundFonts (ver sf2Activate) -->
 <div class="sf2-load-overlay" id="sf2LoadOverlay">
@@ -1747,6 +1747,10 @@
           <div id="creaPartLead" style="display:flex;flex-wrap:wrap;gap:4px 10px;padding:0 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="PartimentiLeading: el motor es Partimenti (bajo + 4 voces) y Creatura aparece según la mezcla elegida (mixbysection / Totalfusion / Layers). Es el comportamiento de siempre."><input type="checkbox" id="creaPartLeadP" checked> PartimentiLeading</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="CreaturaLeading: el motor es Creatura (sets) y Partimenti entra como ornamentación según la mezcla elegida. mixbysection: la mayoría de los bloques de 4 compases son de Creatura y ~25% de Partimenti. Totalfusion: Creatura intacta + las figuras de Partimenti (pasos, bordaduras, giros, apoyaturas) llevadas al set de cada compás, en Melody n2. Layers: Creatura completa + soprano y Melody n2 de Partimenti con diminuciones (llevados al set) en Melody n3."><input type="checkbox" id="creaPartLeadC"> CreaturaLeading</label></div>
           <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="chorPartBtn" type="button" title="Chords+Partimenti (modo test): igual que Creatura+Partimenti, pero la base es ChordS (acordes de la base) en vez de Creatura. Arma una canción de ChordS y una de Partimenti (bajo + 4 voces) con el mismo largo, compás y tempo y las combina según el checkbox elegido. Apaga Mix time signatures (los dos motores comparten la grilla de compases). La batería es la de ChordS. Partimenti se transporta a la tónica del primer acorde. 🔀 / tecla G vuelven a Creatura común.">🪄🎹 Chords+Partimenti (test)</button><button type="button" class="chip" data-radio-only="chorpart" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Chords+Partimenti" title="Radio (player): abre el mismo player del RADIO! pero limitado a Chords+Partimenti (test): cada canción nueva es de Chords+Partimenti, con el checkbox de mezcla sorteado (mixbysection / Totalfusion / Layers, 33% cada uno). Next / Previous / Stop, historial, log y export iguales. Con la radio prendida en este modo, apretarlo de nuevo la detiene; para volver al sorteo entre todos los modos usá el botón RADIO!.">📻</button></div>
           <div id="chorPartModes" style="display:flex;flex-wrap:wrap;gap:4px 10px;padding:2px 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="mixbysection: bloques de 4 compases; cada bloque sale entero de ChordS o de Partimenti (50/50, siempre al menos uno de cada uno)."><input type="checkbox" id="chorPartBySection" checked> mixbysection</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Totalfusion: bajo, tenor/alto, soprano y Melody n2 de Partimenti, con cada nota llevada a la nota más cercana del acorde que ChordS sorteó para ese compás."><input type="checkbox" id="chorPartTotal"> Totalfusion</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Layers: el bajo es el de Partimenti (partimento) y la armonía, la melodía y lo demás son los de ChordS, en todos los compases."><input type="checkbox" id="chorPartLayers"> Layers</label></div>
+          <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="jazzCreaBtn" type="button" title="Jazz+Creatura (modo test): toma una canción de JazzTunes o Jazz.i.Tunes (mandan sus acordes, largo, compás, tempo y batería) y la mezcla con Creatura según el checkbox. Si elegiste un tema en el selector de JazzTunes / Jazz.i.Tunes, usa ese. 🔀 / tecla G vuelven a la canción de jazz sola.">🎷🪄 Jazz+Creatura (test)</button><button type="button" class="chip" data-radio-only="jazzcrea" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Jazz+Creatura" title="Radio (player): el mismo player, limitado a Jazz+Creatura. Cada canción nueva sortea la canción de jazz y la mezcla (mixbysection / Totalfusion / Layers). Apretarlo de nuevo la detiene.">📻</button></div>
+          <div id="jazzCreaModes" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="mixbysection: bloques de 4 compases; el primero es el jazz y los demás salen enteros del jazz o de Creatura (50/50, al menos uno de Creatura)."><input type="checkbox" id="jazzCreaBySection" checked> mixbysection</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Totalfusion: armonía y bajo de Creatura llevados a los acordes de la canción; melodía del jazz, y Creatura contesta donde calla."><input type="checkbox" id="jazzCreaTotal"> Totalfusion</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Layers: la armonía es de Creatura (sets) y la melodía, el bajo y la batería son del jazz."><input type="checkbox" id="jazzCreaLayers"> Layers</label><select id="jazzCreaSrc" style="font-size:12px;" aria-label="Fuente de la canción de jazz" title="De dónde sale la canción de jazz"><option value="">jazz: al azar</option><option value="jazz">JazzTunes</option><option value="jazzi">Jazz.i.Tunes</option></select></div>
+          <div style="display:flex;align-items:stretch;gap:6px;"><button class="chip primary" style="flex:1;" id="jazzPartBtn" type="button" title="Jazz+Partimenti (modo test): toma una canción de JazzTunes o Jazz.i.Tunes (mandan sus acordes, largo, compás, tempo y batería) y la mezcla con Partimenti según el checkbox. Si elegiste un tema en el selector de JazzTunes / Jazz.i.Tunes, usa ese. 🔀 / tecla G vuelven a la canción de jazz sola.">🎷🎹 Jazz+Partimenti (test)</button><button type="button" class="chip" data-radio-only="jazzpart" style="flex:0 0 auto;padding-left:8px;padding-right:8px;" aria-label="Radio: solo Jazz+Partimenti" title="Radio (player): el mismo player, limitado a Jazz+Partimenti. Cada canción nueva sortea la canción de jazz y la mezcla (mixbysection / Totalfusion / Layers). Apretarlo de nuevo la detiene.">📻</button></div>
+          <div id="jazzPartModes" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 0 4px 8px;"><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="mixbysection: bloques de 4 compases; el primero es el jazz y los demás salen enteros del jazz o de Partimenti (50/50, al menos uno de Partimenti)."><input type="checkbox" id="jazzPartBySection" checked> mixbysection</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Totalfusion: armonía y bajo de Partimenti llevados a los acordes de la canción; melodía del jazz, y Partimenti contesta donde calla."><input type="checkbox" id="jazzPartTotal"> Totalfusion</label><label style="display:flex;align-items:center;gap:3px;font-size:12px;color:var(--ink-muted);white-space:nowrap;cursor:pointer;" title="Layers: el bajo es de Partimenti (llevado a los acordes) y la armonía, la melodía y la batería son del jazz."><input type="checkbox" id="jazzPartLayers"> Layers</label><select id="jazzPartSrc" style="font-size:12px;" aria-label="Fuente de la canción de jazz" title="De dónde sale la canción de jazz"><option value="">jazz: al azar</option><option value="jazz">JazzTunes</option><option value="jazzi">Jazz.i.Tunes</option></select></div>
         </div>
         <button class="chip" id="composeBtn" type="button" title="Como CreaturA pero con TU set y TU compás: con el set elegido en el reloj/piano (2+ notas) y el time signature que dejaste escrito, sortea los sliders, el tempo y los presets al azar (como CreaturA), no cambia el set, no mezcla compases, y toca una variación nueva en primer plano. Sin set elegido, sortea uno con la misma regla de CreaturA (sets del índice por jerarquía); cada vez que lo apretás de nuevo, sortea otro set distinto (un set que elegiste vos a mano se respeta).">🎹 Compose</button>
         <button class="chip" id="clearBtn">Clear</button>
@@ -6311,7 +6315,7 @@ const SF_EXTRA_DIR = "Extra v2";
 // Teléfono: solo los sonidos básicos (ni se cargan ni se descargan los extras). ?todo fuerza todo; ?noextras fuerza básicos en cualquier equipo.
 const SF_SOLO_BASICOS = /[?&]noextras\b/.test(location.search) ||
   (/iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) && !/[?&]todo\b/.test(location.search));
-document.getElementById("testBanner").textContent = "TEST 4 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
+document.getElementById("testBanner").textContent = "TEST 5 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
 const HIFI_MANIFEST_URL = SF_ROOT_DIR.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(SF_EXTRA_DIR) + "/manifest.json";
 // Fallback embebido si Soundfonts v2/Extra v2/manifest.json todavía no existe
 // en el repo o falla el fetch — mismo contenido que HIFI_FILES tenía
@@ -19793,6 +19797,178 @@ function runAnalysis() {
   window.__creaPart = CREAPART;
 
   /* ================================================================
+     JAZZMIX (test) — "Jazz+Creatura" y "Jazz+Partimenti". La canción de jazz (JazzTunes o Jazz.i.Tunes) manda: acordes, largo, compás, tempo y batería.
+     El otro motor arma una canción del mismo largo y compás, y se combinan según el checkbox:
+       · mixbysection: bloques de 4 compases; el primero siempre es la canción de jazz (se presenta el tema), los demás 50/50 (al menos uno del otro motor).
+         Cada bloque ajeno se transporta (como bloque) a donde mejor calza con los acordes de esos compases.
+       · Totalfusion: armonía y bajo del otro motor llevados nota por nota al acorde de la canción (se cortan donde cambia el acorde); la melodía es la del jazz
+         y la melodía del otro motor solo contesta en los compases donde la del jazz calla (Melody n2).
+       · Layers: Creatura -> su armonía (cada compás transportado al lugar que mejor calza, sin romper el set) con melodía y bajo del jazz.
+         Partimenti -> su bajo (llevado a los acordes) con armonía y melodía del jazz.
+     Form, Intro y Mix time signatures quedan apagados mientras se arma. 🔀 / tecla G vuelven a la canción de jazz sola.
+     ================================================================ */
+  var JAZZMIX = (function(){
+    var api = { last: null };
+    var TRK = ["chordEvents", "bassEvents", "melodyEvents", "melody2Events", "melody3Events", "comping2Events", "bebopEvents"];
+    var ALLK = TRK.concat(["slotChords", "progression", "roles"]);
+    var TRY = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, -6];
+    function $(id){ return document.getElementById(id); }
+    function mod(m){ return ((m % 12) + 12) % 12; }
+    function snap(){ var o = { drums: drumEvents }; ALLK.forEach(function(k){ o[k] = state[k]; }); return o; }
+    function barOf(t){ for(var b = NUM_BARS - 1; b > 0; b--) if(t >= RHYTHM.start(b) - 1e-6) return b; return 0; }
+    function copy(e){ var c = {}, p; for(p in e) c[p] = e[p]; return c; }
+    function byTime(a, b){ return a.startBeat - b.startBeat; }
+    function shiftEv(evs, d){ return (evs || []).map(function(e){ var c = copy(e); c.midi = e.midi + d; return c; }); }
+    function shiftSlots(bar, d){ return (bar || []).map(function(s){ var c = copy(s); c.chord = (s.chord || []).map(function(m){ return m + d; }); if(s.setNotes) c.setNotes = s.setNotes.map(function(m){ return m + d; }); return c; }); }
+    // foto de la canción de jazz recién armada
+    api.capture = function(){
+      var t = $("consolaSongTitle"), sb = $("consolaSongSets"), rd = $("consolaNotesReadout"), sol = $("consolaSolomonReadout"), tp = $("consolaTempo");
+      var J = snap();
+      J.bars = NUM_BARS; J.rhythm = RHYTHM.save(); J.P = window.__jazzTunes.lastSong; J.tempo = tp ? tp.value : null;
+      J.title = t ? t.textContent : ""; J.sets = sb ? sb.textContent : ""; J.readout = rd ? rd.textContent : ""; J.solomon = sol ? sol.innerHTML : "";
+      return J;
+    };
+    // acordes de la canción como tramos absolutos { a, z, pcs }
+    function segments(J){
+      var out = [];
+      (J.slotChords || []).forEach(function(bar, b){
+        (bar || []).forEach(function(s){
+          var pcs = {}; ((s.setNotes && s.setNotes.length) ? s.setNotes : s.chord || []).forEach(function(m){ pcs[mod(m)] = true; });
+          var a = RHYTHM.start(b) + (s.startBeat || 0);
+          out.push({ a: a, z: a + s.durBeats, pcs: pcs });
+        });
+      });
+      return out.sort(function(x, y){ return x.a - y.a; });
+    }
+    function segAt(segs, t){ var r = segs[0]; for(var i = 0; i < segs.length && segs[i].a <= t + 1e-6; i++) r = segs[i]; return r; }
+    // transporte (-6..+5) con más duración de notas dentro del acorde que suena; a igualdad, el más chico
+    function bestShift(evs, segs){
+      var best = 0, bestV = -1;
+      TRY.forEach(function(d){
+        var v = 0; evs.forEach(function(e){ var g = segAt(segs, e.startBeat); if(g && g.pcs[mod(e.midi + d)]) v += e.durBeats; });
+        if(v > bestV + 1e-9){ bestV = v; best = d; }
+      });
+      return best;
+    }
+    function snapPc(m, pcs){ if(pcs[mod(m)]) return m; for(var k = 1; k <= 6; k++){ if(pcs[mod(m - k)]) return m - k; if(pcs[mod(m + k)]) return m + k; } return m; }
+    // corta cada nota donde cambia el acorde y lleva cada pedazo a una nota del acorde
+    function toChords(evs, segs){
+      var out = [], seen = {};
+      (evs || []).forEach(function(e){
+        var a = e.startBeat, end = e.startBeat + e.durBeats;
+        while(a < end - 1e-6){
+          var g = segAt(segs, a), z = end;
+          for(var i = 0; i < segs.length; i++) if(segs[i].a > a + 1e-6){ z = Math.min(end, segs[i].a); break; }
+          if(z - a >= 0.1 || a === e.startBeat){
+            var c = copy(e); c.startBeat = a; c.durBeats = z - a; c.midi = g ? snapPc(e.midi, g.pcs) : e.midi; c.bar = barOf(a);
+            var key = Math.round(a * 1000) + "|" + c.midi; if(!seen[key]){ seen[key] = 1; out.push(c); }
+          }
+          a = z;
+        }
+      });
+      return out.sort(byTime);
+    }
+    function clip(evs, end){ return evs.map(function(e){ if(e.startBeat + e.durBeats <= end + 1e-6) return e; var c = copy(e); c.durBeats = Math.max(0.05, end - e.startBeat); return c; }); }
+    function sign(d){ return (d > 0 ? "+" : "") + d; }
+
+    // arma la canción del otro motor con el largo y compás de J. Devuelve null si no se pudo.
+    function otherSong(J, engine){
+      var bpb = J.P.bpb, saved = [];
+      function set(id, v){ var el = $(id); if(!el) return; var k = (el.type === "checkbox") ? "checked" : "value"; saved.push([el, k, el[k]]); el[k] = v; }
+      set("consolaBarsNum", String(J.bars)); set("consolaFormChk", false); set("consolaIntroChk", false);
+      set("consolaTimeSigNum", String(bpb)); set("consolaTimeSigDen", "4");
+      if(engine === "partimenti"){
+        set("partimentiTSNum", String(bpb)); set("partimentiTSDen", "4"); set("partimentiAutoTempo", false); set("partimentiMixTS", false);
+        set("consolaChromaSlider", 0);   // jazzDefaults deja Chromatism 100%: acá transportaría las celdas todo el tiempo
+      }
+      try {
+        window.__jazzTunes.off();
+        if(window.__commonChords) window.__commonChords.off();
+        if(window.__partimenti) window.__partimenti.off();
+        window.__oneSet = false;
+        if(engine === "partimenti") window.__partimenti.build(); else regenerateConsola();
+        return (NUM_BARS === J.bars && state.chordEvents && state.chordEvents.length) ? snap() : null;
+      } finally { saved.reverse().forEach(function(x){ x[0][x[1]] = x[2]; }); }
+    }
+
+    api.make = function(J, engine, mode){
+      var A = engine === "creatura" ? "Creatura" : "Partimenti", E = null, err = "";
+      try { E = otherSong(J, engine); } catch(e){ err = (e && e.message) || String(e); }
+      NUM_BARS = J.bars; RHYTHM.load(J.rhythm); TOTAL_BEATS = RHYTHM.total(); TRIPLETS.setActive(false);
+      var tp = $("consolaTempo"); if(tp && J.tempo != null && tp.value !== J.tempo){ tp.value = J.tempo; tp.dispatchEvent(new Event("input", { bubbles: true })); }
+      var out = { drums: J.drums }, info;
+      ALLK.forEach(function(k){ out[k] = J[k]; });
+      var segs = segments(J);
+      if(!E || !segs.length){
+        info = "no se pudo mezclar" + (err ? " (" + err + ")" : "") + "; queda el jazz solo";
+      } else if(mode === "total"){
+        var d = bestShift(E.chordEvents.concat(E.bassEvents), segs);
+        out.chordEvents = toChords(shiftEv(E.chordEvents, d), segs);
+        out.bassEvents = toChords(shiftEv(E.bassEvents, d), segs);
+        var busy = {}; (J.melodyEvents || []).forEach(function(e){ var b1 = barOf(e.startBeat + e.durBeats - 0.05); for(var b = barOf(e.startBeat); b <= b1; b++) busy[b] = true; });
+        var fills = toChords(shiftEv(E.melodyEvents, d).filter(function(e){ return !busy[barOf(e.startBeat)]; }), segs);
+        out.melody2Events = (J.melody2Events || []).concat(fills).sort(byTime);
+        info = "Totalfusion: armonía y bajo de " + A + " llevados a los acordes de la canción (transporte " + sign(d) + "); melodía del jazz + " + fills.length + " notas de " + A + " donde calla";
+      } else if(mode === "layers"){
+        if(engine === "creatura"){
+          var harm = [], ds = [];
+          for(var b = 0; b < J.bars; b++){
+            var inBar = E.chordEvents.filter(function(e){ return barOf(e.startBeat) === b; });
+            if(!inBar.length) continue;
+            var db = bestShift(inBar, segs); ds.push(sign(db));
+            harm = harm.concat(clip(shiftEv(inBar, db), b + 1 < J.bars ? RHYTHM.start(b + 1) : TOTAL_BEATS));
+          }
+          out.chordEvents = harm.sort(byTime);
+          info = "Layers: armonía de Creatura (sets enteros, transporte por compás) + melodía, bajo y batería del jazz";
+        } else {
+          var dl = bestShift(E.bassEvents, segs);
+          out.bassEvents = toChords(shiftEv(E.bassEvents, dl), segs);
+          info = "Layers: bajo de Partimenti llevado a los acordes (transporte " + sign(dl) + ") + armonía, melodía y batería del jazz";
+        }
+      } else {
+        var size = J.bars < 8 ? 2 : 4, secs = [], sb;
+        for(sb = 0; sb < J.bars; sb += size) secs.push({ b0: sb, b1: Math.min(J.bars, sb + size) });
+        if(secs.length > 1 && secs[secs.length - 1].b1 - secs[secs.length - 1].b0 < 2){ var lst = secs.pop(); secs[secs.length - 1].b1 = lst.b1; }
+        secs.forEach(function(s, i){ s.o = i > 0 && Math.random() < 0.5; });
+        if(secs.length > 1 && !secs.some(function(s){ return s.o; })) secs[1 + Math.floor(Math.random() * (secs.length - 1))].o = true;
+        TRK.forEach(function(k){ out[k] = []; });
+        out.slotChords = J.slotChords.slice(); out.progression = J.progression.slice(); out.roles = J.roles.slice();
+        secs.forEach(function(s){
+          var end = s.b1 < J.bars ? RHYTHM.start(s.b1) : TOTAL_BEATS, src = s.o ? E : J, d = 0;
+          function inSec(e){ var bb = barOf(e.startBeat); return bb >= s.b0 && bb < s.b1; }
+          if(s.o) d = bestShift(E.chordEvents.concat(E.bassEvents, E.melodyEvents).filter(inSec), segs);
+          TRK.forEach(function(k){ var ev = (src[k] || []).filter(inSec); out[k] = out[k].concat(clip(s.o ? shiftEv(ev, d) : ev, end)); });
+          if(s.o) for(var bb = s.b0; bb < s.b1; bb++){
+            out.slotChords[bb] = shiftSlots(E.slotChords[bb], d);
+            out.progression[bb] = (E.progression[bb] || []).map(function(m){ return m + d; });
+            out.roles[bb] = E.roles[bb];
+          }
+          s.d = d;
+        });
+        TRK.forEach(function(k){ out[k].sort(byTime); });
+        info = "mixbysection: " + secs.map(function(s){ return (s.b0 + 1) + "–" + s.b1 + (s.o ? " " + A + " (" + sign(s.d) + ")" : " Jazz"); }).join(" · ");
+      }
+      ALLK.forEach(function(k){ state[k] = out[k]; });
+      state.rootChord = state.progression[0].slice();
+      drumEvents = J.drums;
+      if(window.__partimenti) window.__partimenti.off();
+      window.__jazzTunes.active = true;   // 🔀 / tecla G: la canción de jazz sola
+      var label = "Jazz+" + A;
+      var sets = "(" + label + " · " + J.P.title + (J.P.free ? " · iReal" : " · Band in a Box") + " · " + info + ")";
+      SONGTITLE.set(J.title, sets, "");
+      var rd = $("consolaNotesReadout"), sol = $("consolaSolomonReadout");
+      if(rd) rd.textContent = J.readout; if(sol) sol.innerHTML = J.solomon;
+      ["consolaPlayBtn", "consolaRegenPlayBtn"].forEach(function(id){ var bt = $(id); if(bt) bt.disabled = false; });
+      renderRoll(); renderBebopRoll();
+      api.last = { ok: !!E, engine: engine, mode: mode, info: info, J: J, E: E };
+      return { ok: !!E, text: info };
+    };
+    return api;
+  })();
+  window.__jazzMix = JAZZMIX;
+
+
+  /* ================================================================
      REHARMONIZATION — checkbox "Reharmonization" + slider (debajo de 🎷 JazzTunes). Actúa sobre JazzTunes (sus controles) y sobre Jazz.i.Tunes (los suyos, debajo de su botón: jazziReharmChk / jazziReharmSlider).
      Reharmoniza los acordes de la canción con CONOCIMIENTO DE SETS y de la base de CommonChords (COMMONCHORDS.src = CHORDS_SRC, 54 acordes
      en las 12 tónicas; sin "5" ni "sus2"). La melodía NO se toca: cada sustituto tiene que "calzar" con las notas que suenan sobre él.
@@ -29479,6 +29655,7 @@ function runAnalysis() {
           return;
         }
         if(kind === "mix"){
+          if(window.__radioOnly === "jazzcrea" || window.__radioOnly === "jazzpart"){ jxRadio(window.__radioOnly); return; }
           // RADIO!: cada vuelta nueva sortea entre CreaturaRandom, CreaturA, Intervalic.Creature, CommonChords, Partimenti, One.Set, Creatura+Partimenti y Chords+Partimenti.
           var kinds = ["random", "bella", "intervalic", "common", "partimenti", "oneset", "creapart", "chorpart"];
           if(window.__jazzPre && window.__jazzPre.P) kinds.push("jazz");     // JazzTunes solo si ya hay una canción precargada (la vuelta se arma sin esperar)
@@ -29912,6 +30089,87 @@ function runAnalysis() {
       setRange("consolaReverbAmount", 35);
       SL("JazzTunes defaults", "Reharmonization on 100% · Tempo & Expression None 0% · Chromatism 100% · Chords 100% · 24/12/Random bars off · Melody n2/n3 off · Beats, Cycles e Intro off · BlockwithMelody (Harmony) 30–100% · Reverb 35%");
     }
+    // 🎷 Jazz+Creatura / Jazz+Partimenti (test, ver módulo JAZZMIX). La canción de jazz se arma como en JazzTunes y después se mezcla.
+    var JX = { jazzcrea: { engine: "creatura", name: "Jazz+Creatura", pfx: "jazzCrea" }, jazzpart: { engine: "partimenti", name: "Jazz+Partimenti", pfx: "jazzPart" } };
+    Object.keys(JX).forEach(function(k){
+      var boxes = ["BySection", "Total", "Layers"].map(function(x){ return document.getElementById(JX[k].pfx + x); });
+      boxes.forEach(function(c){        // excluyentes: siempre queda uno tildado
+        if(!c) return;
+        c.addEventListener("change", function(){
+          if(c.checked) boxes.forEach(function(o){ if(o && o !== c) o.checked = false; });
+          else if(!boxes.some(function(o){ return o && o.checked; })) c.checked = true;
+        });
+      });
+      JX[k].boxes = boxes;
+      var b = document.getElementById(JX[k].pfx + "Btn");
+      if(b) b.addEventListener("click", function(){ runJazzMix(k); });
+    });
+    function jxMode(k, rnd){
+      if(rnd) setChecked(JX[k].pfx + ["BySection", "Total", "Layers"][Math.floor(Math.random() * 3)], true);
+      var b = JX[k].boxes;
+      return (b[1] && b[1].checked) ? "total" : ((b[2] && b[2].checked) ? "layers" : "section");
+    }
+    function jxPick(k, useSel){
+      var el = document.getElementById(JX[k].pfx + "Src"), src = (el && el.value) || (Math.random() < 0.5 ? "jazz" : "jazzi");
+      var sel = src === "jazzi" ? selJI : selJT, only = (useSel && sel && sel.value) ? sel.value : undefined;
+      return src === "jazzi" ? window.__jazzTunes.pickIReal(only) : window.__jazzTunes.pick(only);
+    }
+    function jxPrefetch(k){
+      window.__jxPre = { k: k, busy: true };
+      jxPick(k, false).then(function(P){ window.__jxPre = { k: k, P: P }; }, function(){ window.__jxPre = null; });
+    }
+    function jxBuild(k, P, rnd){
+      var X = JX[k], mode = jxMode(k, rnd);
+      SLbegin(X.name);
+      SL(X.name + " canción", "\"" + P.title + "\"" + (P.free ? " · iReal" : " · " + P.file) + " · " + P.bpb + "/4 · " + P.bars + " compases");
+      if(window.__partimenti) window.__partimenti.off();
+      if(window.__commonChords) window.__commonChords.off();
+      window.__oneSet = false;
+      setChecked("consolaMixTimeSigChk", false);
+      rcPre("jazz"); jazzDefaults(!!P.free); window.__jazzTunes.start(P); rcPost("jazz");
+      var J = window.__jazzMix.capture();
+      window.__jazzTunes.off();
+      if(X.engine === "creatura") randomizeAndFill(false);       // sets nuevos (respeta el dial de disonancia)
+      else if(rnd) SLpartimenti(window.__partimenti.randomize()); // botón: valen tus controles de Partimenti
+      SL(X.name, window.__jazzMix.make(J, X.engine, mode).text);
+    }
+    async function runJazzMix(k, fromMix){
+      if(running) return;
+      running = true;
+      var b = document.getElementById(JX[k].pfx + "Btn");
+      try {
+        window.__radioKind = null;
+        classicalSet(false);
+        if(typeof window.__rollToFront === "function") window.__rollToFront();
+        clickIfEnabled("consolaStopBtn");
+        if(b) b.disabled = true;
+        var pr = jxPick(k, fromMix !== true);
+        pr.catch(function(){});
+        await wait(300);
+        var P;
+        try { P = await pr; }
+        catch(err){
+          var se = document.getElementById("consolaSongSets");
+          if(se) se.textContent = "(" + JX[k].name + ": " + (err && err.message ? err.message : "error") + ")";
+          return;
+        }
+        jxBuild(k, P, fromMix === true);
+        clickIfEnabled("consolaPlayBtn");
+        if(fromMix === true) jxPrefetch(k);
+      } finally {
+        if(b) b.disabled = false;
+        running = false;
+      }
+    }
+    // vuelta nueva del 📻 (sin esperar red: usa la canción precargada o, si no llegó, otra mezcla de la actual)
+    function jxRadio(k){
+      var pre = window.__jxPre, P = (pre && pre.k === k && pre.P) || window.__jazzTunes.song;
+      if(!P) return;
+      window.__radioMixLast = k;
+      jxBuild(k, P, true);
+      jxPrefetch(k);
+    }
+
     async function runJazzTunes(fromMix){
       if(running) return;
       running = true;
@@ -30088,6 +30346,7 @@ function runAnalysis() {
       else if(pick === "common") await runCommonChords();
       else if(pick === "creapart") await runCreaPart(true);
       else if(pick === "chorpart") await runChorPart(true);
+      else if(pick === "jazzcrea" || pick === "jazzpart") await runJazzMix(pick, true);
       else if(pick === "onechord") await runOneChord();   // 📻 One Chord
       else if(pick === "oneset") await runCreatura("oneset");
       else await runPartimenti(false);
@@ -30098,7 +30357,7 @@ function runAnalysis() {
     if(stopBtnRM) stopBtnRM.addEventListener("click", function(){ mixSet(false); });
     // 📻 Reproductor vintage (RADIO!): Previous / Play / Stop / Next. Los mismos controles los usa Media Session (auricular / CarPlay).
     var rvBusy = false, rvEl = null, rvTimer = null, rvSkin = "classic", RV_CLASSIC = "";
-    var RV_KINDS = { random: "CreaturaRandom", bella: "CreaturA", intervalic: "Intervalic.Creature", common: "ChordS", partimenti: "Partimenti", jazz: "JazzTunes", jazzi: "Jazz.i.Tunes", creapart: "Creatura+Partimenti", chorpart: "Chords+Partimenti", oneset: "One.Set", onechord: "One Chord" };
+    var RV_KINDS = { random: "CreaturaRandom", bella: "CreaturA", intervalic: "Intervalic.Creature", common: "ChordS", partimenti: "Partimenti", jazz: "JazzTunes", jazzi: "Jazz.i.Tunes", creapart: "Creatura+Partimenti", chorpart: "Chords+Partimenti", jazzcrea: "Jazz+Creatura", jazzpart: "Jazz+Partimenti", oneset: "One.Set", onechord: "One Chord" };
     var RP = window.__radioPlayer = { resumable: false };
     RP.isOn = function(){ return !!(rmChk && rmChk.checked); };
     function rpFlags(){ // la radio sigue enganchando vueltas (los Detener internos la habían apagado)
@@ -30168,6 +30427,7 @@ function runAnalysis() {
         // Limitado a JazzTunes / Jazz.i.Tunes y la canción precargada todavía no llegó: se espera a que cargue (el sorteo no puede salirse del modo).
         if(RP.only === "jazz" && !(window.__jazzPre && window.__jazzPre.P)){ try { window.__jazzPre = { P: await window.__jazzTunes.pick() }; } catch(_e){} }
         if(RP.only === "jazzi" && !(window.__jazziPre && window.__jazziPre.P)){ try { window.__jazziPre = { P: await window.__jazzTunes.pickIReal() }; } catch(_e){} }
+        if(JX[RP.only] && !(window.__jxPre && window.__jxPre.k === RP.only && window.__jxPre.P)){ try { window.__jxPre = { k: RP.only, P: await jxPick(RP.only, false) }; } catch(_e){} }
         if(typeof window.consolaStopPlayback === "function") window.consolaStopPlayback();
         window.__radioNext("mix");
         clickIfEnabled("consolaPlayBtn");
@@ -30471,7 +30731,7 @@ function runAnalysis() {
     });
     document.addEventListener("click", function(e){
       var t = e.target;
-      if(!window.__radioBusy && t && t.closest && t.closest("#commonChordsBtn,#oneChordBtn,#creaturaBtn,#creaturaBellaBtn,#creaturaIntervalicBtn,#creaturaOneSetBtn,#partimentiBtn,#creaPartBtn,#chorPartBtn,#jazzTunesBtn,#jazzSongSel,#jazziTunesBtn,#jazziSongSel,#composeBtn,#clearBtn,#multiSetsRandomFillBtn,#multiSetsComposeBtn,#multiSetsMemBtn2,#consolaRadioBtn,#consolaRadioClassicalBtn")) mixSet(false);
+      if(!window.__radioBusy && t && t.closest && t.closest("#commonChordsBtn,#oneChordBtn,#creaturaBtn,#creaturaBellaBtn,#creaturaIntervalicBtn,#creaturaOneSetBtn,#partimentiBtn,#creaPartBtn,#chorPartBtn,#jazzCreaBtn,#jazzPartBtn,#jazzTunesBtn,#jazzSongSel,#jazziTunesBtn,#jazziSongSel,#composeBtn,#clearBtn,#multiSetsRandomFillBtn,#multiSetsComposeBtn,#multiSetsMemBtn2,#consolaRadioBtn,#consolaRadioClassicalBtn")) mixSet(false);
     }, true);
     // Cualquier otro modo automático (Creaturas, Compose, Clear, CommonChords, RadioCreaturaMode) saca de RadioClassicalMode.
     document.addEventListener("click", function(e){
