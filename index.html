@@ -1553,7 +1553,7 @@
 </style>
 </head>
 <body>
-<div id="testBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#d00000;color:#fff;font:900 24px/1.2 system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 4px 6px">TEST 3</div>
+<div id="testBanner" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;pointer-events:none;background:#d00000;color:#fff;font:900 24px/1.2 system-ui,sans-serif;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 4px 6px">TEST 4</div>
 
 <!-- Indicador flotante de carga de SoundFonts (ver sf2Activate) -->
 <div class="sf2-load-overlay" id="sf2LoadOverlay">
@@ -1704,6 +1704,11 @@
             <button type="button" class="seed-switch seed-small" id="seedSwitchBtn" role="switch" aria-checked="true" title="Random ON (por defecto): cada canción nueva sortea su propia seed y la muestra en el campo. Random OFF: se queda con la seed del campo; cada vez que generás una canción (CreaturaRandom, ChordS, Partimenti, JazzTunes, etc.) con los mismos controles sale la MISMA canción. Si sale una linda: pasá a Random OFF y cambiá un ajuste para escuchar solo qué cambia.">
               <span class="seed-knob"></span><span class="seed-txt">Random ON</span>
             </button>
+            <div class="diss-box" title="Dial de disonancia (vector de intervalos). Tildado: todos los modos que eligen sets o acordes se limitan a los cercanos a este valor, desde la próxima canción. No cambia Partimenti, JazzTunes ni Jazz.i.Tunes.">
+              <label><input type="checkbox" id="dissChk" autocomplete="off"> Disonancia</label>
+              <input type="range" id="dissDial" min="0" max="100" step="1" value="50" autocomplete="off" aria-label="Disonancia">
+              <span id="dissVal">50%</span>
+            </div>
             <div class="seed-row" title="Seed de la canción en curso. Con Random OFF se mantiene; si la escribís o sorteás con el dado, pasa a Random OFF">
               <span>Seed</span>
               <input type="number" class="seed-num" min="0" max="4294967295" step="1" value="1234" aria-label="Número de seed">
@@ -5272,11 +5277,55 @@ function setsByHierarchy(card) {
 // pesa 1/2, rank 3 pesa 1/3...). Cambiar solo esta línea cambia la curva de probabilidad.
 function setHierarchyWeight(entry) { return 1 / entry.rank; }
 
+// 🎚 Dial de disonancia (#dissChk, apagado por defecto + #dissDial 0–100%): limita los sets / acordes que puede elegir cada modo.
+// Disonancia de un set = promedio, por par de notas, de los pesos de Huron 1994 con el signo invertido (ic1..ic6).
+// 0% / 100% = el set menos / más disonante que existe con esa misma cantidad de notas.
+window.DISS = (function () {
+  const W = [1.428, 0.582, -0.594, -0.386, -1.240, 0.453], RANGE = {}, BYSIZE = {};
+  function score(pcs) {
+    let s = 0, n = 0;
+    for (let i = 0; i < pcs.length; i++) for (let j = i + 1; j < pcs.length; j++) {
+      const d = ((pcs[j] - pcs[i]) % 12 + 12) % 12;
+      if (d) { s += W[Math.min(d, 12 - d) - 1]; n++; }
+    }
+    return n ? s / n : 0;
+  }
+  function subsets(k) {   // todos los conjuntos de k notas (con sus transposiciones)
+    if (!BYSIZE[k]) {
+      BYSIZE[k] = [];
+      for (let m = 1; m < 4096; m++) {
+        const p = [];
+        for (let b = 0; b < 12; b++) if (m >> b & 1) p.push(b);
+        if (p.length === k) BYSIZE[k].push(p);
+      }
+    }
+    return BYSIZE[k];
+  }
+  function pos(pcs) {   // 0–100 dentro de su cantidad de notas
+    const k = pcs.length;
+    if (!RANGE[k]) { const v = subsets(k).map(score); RANGE[k] = [Math.min.apply(null, v), Math.max.apply(null, v)]; }
+    const r = RANGE[k];
+    return r[1] > r[0] ? 100 * (score(pcs) - r[0]) / (r[1] - r[0]) : 50;
+  }
+  function on() { const c = document.getElementById("dissChk"); return !!(c && c.checked); }
+  function value() { const e = document.getElementById("dissDial"); return e ? +e.value : 50; }
+  // Candidatos cercanos al dial: los que están a 8 puntos o menos del más cercano, y nunca menos de `min`. Apagado: la lista tal cual.
+  function near(list, posOf, min) {
+    if (!on() || list.length < 2) return list;
+    const d = value();
+    const x = list.map(function (e) { return { e: e, d: Math.abs(posOf(e) - d) }; }).sort(function (a, b) { return a.d - b.d; });
+    const cut = Math.max(x[0].d + 8, x[Math.min(min || 1, x.length) - 1].d);
+    return x.filter(function (o) { return o.d <= cut; }).map(function (o) { return o.e; });
+  }
+  return { score: score, pos: pos, on: on, value: value, near: near, subsets: subsets };
+})();
+
 // Sortea un set del índice con cardinalidad `card`: más probable cuanto
 // mayor jerarquía. `exclude` = objeto {codigo:true} de códigos ya usados.
 // Devuelve {code, card, rank, total, name} | null.
 function pickSetByHierarchy(card, exclude) {
-  const pool = setsByHierarchy(card).filter(function (e) { return !(exclude && exclude[e.code]); });
+  let pool = setsByHierarchy(card).filter(function (e) { return !(exclude && exclude[e.code]); });
+  pool = DISS.near(pool, function (e) { const p = setHierarchyPcs(e.code, 0); return p ? DISS.pos(p) : 50; }, 3);   // dial de disonancia
   if (!pool.length) return null;
   let r = Math.random() * pool.reduce(function (acc, e) { return acc + setHierarchyWeight(e); }, 0);
   for (let i = 0; i < pool.length; i++) {
@@ -6262,7 +6311,7 @@ const SF_EXTRA_DIR = "Extra v2";
 // Teléfono: solo los sonidos básicos (ni se cargan ni se descargan los extras). ?todo fuerza todo; ?noextras fuerza básicos en cualquier equipo.
 const SF_SOLO_BASICOS = /[?&]noextras\b/.test(location.search) ||
   (/iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) && !/[?&]todo\b/.test(location.search));
-document.getElementById("testBanner").textContent = "TEST 3 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
+document.getElementById("testBanner").textContent = "TEST 4 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
 const HIFI_MANIFEST_URL = SF_ROOT_DIR.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(SF_EXTRA_DIR) + "/manifest.json";
 // Fallback embebido si Soundfonts v2/Extra v2/manifest.json todavía no existe
 // en el repo o falla el fetch — mismo contenido que HIFI_FILES tenía
@@ -12239,6 +12288,7 @@ function runAnalysis() {
     // sin esto el uniforme 2..maxN casi nunca daba sets de 5-8 notas.
     function randomSet(maxN, bigBias){
       var k = (bigBias && maxN >= 5 && Math.random() < 0.6) ? randomInt(5, maxN) : randomInt(2, bigBias ? Math.min(4, maxN) : maxN);
+      if(DISS.on()){ var cand = DISS.near(DISS.subsets(k), DISS.pos, 12); return cand[randomInt(0, cand.length - 1)].slice(); }   // dial de disonancia
       var pool = [0,1,2,3,4,5,6,7,8,9,10,11];
       for(var i = pool.length-1; i > 0; i--){ var j = randomInt(0, i); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
       return pool.slice(0, k).sort(function(a,b){ return a-b; });
@@ -12295,6 +12345,12 @@ function runAnalysis() {
       var cnt = (typeof count === "number" && count >= 1 && count <= MAX_SLOTS) ? count : MAX_SLOTS;
       var maxN = randomMaxNotes();
       var pool = ivectorPool();
+      if(DISS.on()){   // dial de disonancia: primero se recorta por cantidad de notas, después se elige por clases de intervalo
+        var byK = {};
+        pool.forEach(function(e){ (byK[e.pcs.length] = byK[e.pcs.length] || []).push(e); });
+        pool = [];
+        Object.keys(byK).forEach(function(kk){ pool = pool.concat(DISS.near(byK[kk], function(e){ return DISS.pos(e.pcs); }, 12)); });
+      }
       var best = null, bestIcs = null;
       for(var attempt = 0; attempt < 20; attempt++){
         var r = Math.random(), nIc = r < 0.35 ? 1 : (r < 0.8 ? 2 : 3);
@@ -16667,6 +16723,11 @@ function runAnalysis() {
                             : d.modes.some(function(m){ return scOn.indexOf(m.fam) >= 0; });
         });
         if(poolSc.length) poolNow = poolSc; // si la combinación con las familias no deja ninguno, se usa el pool de familias y el modo se marca con *
+      }
+      if(DISS.on()){   // dial de disonancia: la escala se estira a la lista de ChordS (100% = su acorde más disonante)
+        var dPos = function(d){ return DISS.pos((d.meta7alt ? ALT_DEF : d).pcs); };
+        var dAll = POOL_B.map(dPos), dLo = Math.min.apply(null, dAll), dHi = Math.max.apply(null, dAll);
+        if(dHi > dLo) poolNow = DISS.near(poolNow, function(d){ return 100 * (dPos(d) - dLo) / (dHi - dLo); }, 3);
       }
       // ModeTestHarmony / ModeTestMelody: los checkboxes los habilitan; los sliders (#commonChordsModeTestHPct / MPct, default 50) fijan cuánto de la canción los usa
       // (0% = siempre, como el checkbox solo · 100% = 25% de la canción, el resto sin el modo). Se sortean por bloque de 2 compases, de forma independiente pero con las
@@ -26117,6 +26178,7 @@ function runAnalysis() {
     function snapState(){
       var st = [];
       st.push(["Compases", String(NUM_BARS)]);
+      if(DISS.on()) st.push(["Disonancia (dial)", DISS.value() + "%"]);
       var tp = val("consolaTempo"); if(tp != null) st.push(["Tempo", tp + " BPM"]);
       var rv = val("consolaReverbAmount"); if(rv != null) st.push(["Reverb general", rv + "%"]);
       var rd = val("consolaReverbDecay"); if(rd != null) st.push(["Reverb decay", parseFloat(rd).toFixed(1) + " s"]);
@@ -26342,7 +26404,7 @@ function runAnalysis() {
     var F = {}, FMT = "stoikheion-favorite", VER = 1;
     var IDX_KEY = "stoikheionFavIndex.v1", ITEM_KEY = "stoikheionFav.v1:", REMOTE_KEY = "stoikheionFavRemote.v1", REMOTE_TTL = 5 * 60 * 1000;
     // Controles que NO se guardan: otras herramientas de la página, el selector de archivos y los interruptores del modo Radio (reponerlos arrancaría la radio).
-    var SKIP = /^(sf2LocalPicker|favFile|cif|progresion|anexo1Filter|mv|rollVScroll|consolaRadio)/;
+    var SKIP = /^(sf2LocalPicker|favFile|diss|cif|progresion|anexo1Filter|mv|rollVScroll|consolaRadio)/;
     var PRESET_PAIRS = [["harmonyPresetSelect","harmony"],["chordDoublePresetSelect","chordDouble"],["melodyPresetSelect","melody"],["melodyDoublePresetSelect","melodyDouble"],
       ["bebopPresetSelect","bebop"],["melody2PresetSelect","melody2"],["melody3PresetSelect","melody3"],["comping2PresetSelect","comping2"],["bassPresetSelect","bass"],
       ["bassDoublePresetSelect","bassDouble"],["drumPresetSelect","drum"]];
@@ -30810,6 +30872,11 @@ function runAnalysis() {
       b.click();
     });
   })();
+  // Dial de disonancia: el % al costado.
+  (function(){
+    var sl = document.getElementById("dissDial"), out = document.getElementById("dissVal");
+    if(sl && out) sl.addEventListener("input", function(){ out.textContent = sl.value + "%"; });
+  })();
   // BPM junto al título de la canción: sigue al slider Tempo (#consolaTempo), a mano o sorteado (CreaturaRandom/Bella lo mueven con "input").
   (function(){
     var sl = document.getElementById("consolaTempo"), out = document.getElementById("consolaSongBpm");
@@ -31406,7 +31473,12 @@ window.addEventListener("load", sfAskPersist);
 #consolaTransportRow{gap:10px !important;flex-wrap:nowrap !important;}
 #consolaTransportRow #consolaPlayBtn,#consolaTransportRow #consolaStopBtn{flex:1 1 0;min-height:52px;padding:12px 18px;font-size:20px;font-weight:800;border-radius:14px;white-space:nowrap;}
 #consolaTransportRow #consolaRegenPlayBtn{flex:none;min-height:52px;min-width:60px;padding:10px 16px;font-size:26px;line-height:1;border-radius:14px;}
-.seed-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;}
+.seed-bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;}
+.diss-box{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-muted,#888);flex:none;white-space:nowrap;}
+.diss-box label{display:flex;align-items:center;gap:3px;cursor:pointer;}
+.diss-box input[type=range]{width:90px;}
+.diss-box label:has(input:not(:checked)) ~ *{opacity:.4;}
+#dissVal{min-width:34px;}
 .seed-switch.seed-small{width:126px;height:32px;border-radius:16px;font-size:12px;letter-spacing:.02em;flex:none;padding:0 0 0 24px;white-space:nowrap;}
 .seed-switch.seed-small[aria-checked="true"]{padding:0 24px 0 0;}
 .seed-switch.seed-small .seed-knob{left:4px;top:4px;width:20px;height:20px;}

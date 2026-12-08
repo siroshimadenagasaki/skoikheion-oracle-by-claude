@@ -22,6 +22,9 @@ peluda f
 pelado m
 pelada f
 peponio m
+Peperulos m
+Tritonio m
+Cachuelitas f plural
 
 
 [es sustantivos]
@@ -39,6 +42,9 @@ farol m
 eco m
 puerto m
 sombra f
+Pedito m
+Poto m
+Potito m
 tormenta f
 reloj m
 puente m
@@ -56,6 +62,7 @@ Santino m
 Pepeludito m
 peponio m
 Verdat f
+Chaka Chaka  
 
 
 [es adjetivos]
