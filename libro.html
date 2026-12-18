@@ -2017,6 +2017,8 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  m.appendChild(el_('h1',null,title));
  const an=SK.analyze(SK.CHORDS_DATA,e['pitch-classes']);
  const sub=el_('p',{class:'sub'});sub.innerHTML='<b>'+zlab(code)+(/B$/.test(code)?'B':'')+'</b> · '+n+' notas · '+e.name+(nv&&nv.p?' · p. '+nv.p+' del libro':'')+(hybTxt(code)?' · híbridos: '+hybTxt(code):'');m.appendChild(sub);
+ if(n>=2){var fixed=null;const cb=el_('button',{class:'play',id:'composeSet',style:'margin:0 0 12px'},'🎼 Compositor musical');
+  cb.onclick=()=>{const pcs=fixed||base.pcs.map(p=>(p+T)%12).sort((a,b)=>a-b);if(window.parent!==window)window.parent.postMessage({type:'stoikheion-compose',pcs},'*');else location.href='index.html#compose='+pcs.join('-')};m.appendChild(cb)}
  const lg=el_('div',{class:'legendbar'});lg.innerHTML='<span><i style="background:var(--card)"></i>sin marca = coincide con el libro / viene del libro</span><span><i style="background:color-mix(in srgb,#7b3fa0 22%,var(--card));border-left:4px solid #7b3fa0"></i>violeta = lo generó el algoritmo (sin dato del libro cargado)</span><span><i style="outline:2px solid #f2a100;outline-offset:-2px"></i>naranja = libro y algoritmo difieren</span>';m.appendChild(lg);
  if(!ch){const b=el_('div',{class:'card alg'});b.innerHTML=nv?'<b>Este set SÍ está en el libro (p. '+(nv.p||'?')+': «'+nv.t+'»), pero todavía no cargué sus datos.</b> Lo que sigue lo calcula el algoritmo (con las funciones de tu otra página) y por eso va en violeta; no significa que falte en el libro.':'<b>Este set no figura en el índice del libro.</b> Todo lo que sigue lo calcula el algoritmo (con las funciones de tu otra página) y por eso va en violeta.';m.appendChild(b)}
  if(ch&&ch.qa.length){const q=el_('div',{class:'qa'});q.appendChild(el_('b',null,'Para revisar ('+ch.qa.length+')'));const u=el_('ul');ch.qa.forEach(f=>u.appendChild(el_('li',null,qaText(ch,f).replace(/^[^:,]+(\([^)]*\))?[:,] ?/,''))));q.appendChild(u);m.appendChild(q)}
@@ -2107,6 +2109,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
    const bx=boxSVG(vis,i);A.appendChild(bx.svg);const st=staffSVG(seq);Bd.appendChild(st);Bd.appendChild(tabSVG(vis));if(a.k==='alg')A.appendChild(el_('span',{class:'tag'},'algoritmo'));c.appendChild(A);c.appendChild(Bd);
    c.addEventListener('click',()=>{playArp(seq,bx.dots);const ne=seq.map((_,k)=>st.__notes[k].el);let pos=0;seq.forEach((q,k)=>{setTimeout(()=>flash(ne[k],Math.max(160,q[2]*0.13*900)),pos*0.13*1000);pos+=q[2]})});ah.appendChild(c)},12)}
  draw();
+ if(wantPcs&&wantPcs.length===base.pcs.length){const t=[...Array(12).keys()].find(t=>base.pcs.every(p=>wantPcs.includes((p+t)%12)));if(t)bts[t].click();if(t===undefined){fixed=wantPcs;rs.addEventListener('click',()=>{fixed=null})}}
  if(ch){m.appendChild(note(COV))}
  if(ch){const tonics=Object.keys(Object.assign({},bookCh,bookAr)).map(Number).sort((a,b)=>a-b);m.appendChild(note('Tónicas donde el libro trae digitaciones o arpegios: '+(tonics.map(t=>N[t]).join(', ')||'ninguna')+'. Cambiá la tónica arriba para verlos.'))}
  if(ch)bookPages(ch,m);
@@ -2135,17 +2138,18 @@ function renderHome(m){m.innerHTML='';m.appendChild(el_('h1',null,'Stoikheion �
  Object.keys(by).forEach(k=>{const d=el_('details');if(k<=4)d.setAttribute('open','');d.appendChild(el_('summary',null,k+' notas ('+by[k].length+')'));const box=el_('div');by[k].forEach(e=>{const c=e['forte-code'];const a=el_('a',{class:CH[c]?'chip':'chip alg',href:'#'+c,title:e.name+(hybTxt(c)?' '+hybTxt(c):'')+(CH[c]?' · datos del libro cargados':(BOOK.nav.some(x=>x.f===c)?' · en el libro (datos sin cargar)':''))});a.textContent=zlab(c)+(/B$/.test(c)?'B':'');box.appendChild(a)});d.appendChild(box);m.appendChild(d)});
  m.appendChild(h2('Para revisar en el libro'));m.appendChild(note('Comparación automática entre lo impreso y el cálculo. Son discrepancias, no necesariamente errores: decidís vos.'));
  const q=el_('div',{class:'qa'});const ul2=el_('ul');BOOK.chapters.forEach(ch=>ch.qa.forEach(f=>ul2.appendChild(el_('li',null,qaText(ch,f)))));q.appendChild(ul2);m.appendChild(q)}
-let navMode='sets';
+let navMode='sets',wantPcs=null;
 function buildNav(q){const nv=document.getElementById('nav');nv.innerHTML='';
  const tabs=el_('div',{class:'tabs'});[['sets','Todos los sets'],['book','Índice del libro']].forEach(([k,t])=>{const b=el_('button',{'aria-pressed':navMode===k},t);b.onclick=()=>{navMode=k;buildNav('')};tabs.appendChild(b)});nv.appendChild(tabs);
- const inp=el_('input',{placeholder:'Buscar…',value:q||''});inp.oninput=()=>{buildNav(inp.value);const i=document.querySelector('#nav input');i.focus();i.setSelectionRange(i.value.length,i.value.length)};nv.appendChild(inp);const ql=(q||'').toLowerCase();const cur=decodeURIComponent(location.hash.slice(1));
+ const inp=el_('input',{placeholder:'Buscar…',value:q||''});inp.oninput=()=>{buildNav(inp.value);const i=document.querySelector('#nav input');i.focus();i.setSelectionRange(i.value.length,i.value.length)};nv.appendChild(inp);const ql=(q||'').toLowerCase();const cur=decodeURIComponent(location.hash.slice(1)).split('/')[0];
  if(navMode==='sets'){let last=0;SETS.forEach(e=>{const c=e['forte-code'],lab=zlab(c)+(/B$/.test(c)?'B':'');if(ql&&!((lab+' '+e.name+' '+hybTxt(c)).toLowerCase().includes(ql)))return;const n=e['pitch-classes'].length;if(n!==last){last=n;nv.appendChild(el_('h4',null,n+' NOTAS'))}
    const a=el_('a',{href:'#'+c});if(cur===c)a.className='cur';const s=el_('span');s.innerHTML=lab+'  <small style="opacity:.7">'+fullName(c).slice(0,34)+'</small>';a.appendChild(s);a.appendChild(el_('em',null,CH[c]?'●':(BOOK.nav.some(x=>x.f===c)?'○':'')));nv.appendChild(a)})}
  else{const ids=new Set(BOOK.chapters.map(c=>c.id));
   BOOK.nav.forEach(x=>{const t=x.t.replace(/[ -  ]+/g,' ').replace(/\s{2,}\d+$/,'').trim();if(ql&&!(t.toLowerCase().includes(ql)||(x.f||'').toLowerCase().includes(ql)))return;
    const target=x.f&&ENT[x.f]?x.f:null,e=target?el_('a',{href:'#'+target}):el_('span',{class:'u'});if(target&&cur===target)e.className='cur';
    e.appendChild(el_('span',null,t+(x.f?'  ·  '+x.f:'')));e.appendChild(el_('em',null,x.p?String(x.p):''));nv.appendChild(e)})}}
-function route(){const id=decodeURIComponent(location.hash.slice(1)),m=document.getElementById('main');
+function route(){const parts=decodeURIComponent(location.hash.slice(1)).split('/'),id=parts[0],m=document.getElementById('main');
+ wantPcs=parts[1]?parts[1].split('-').map(Number):null;
  if(ENT[id])renderSet(id,m);else renderHome(m);buildNav(document.querySelector('#nav input')?document.querySelector('#nav input').value:'');window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);route();
 </script></body></html>

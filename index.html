@@ -1665,6 +1665,7 @@
       <input type="checkbox" id="consolaRadioChk" hidden>
       <input type="checkbox" id="consolaRadioClassicalChk" hidden>
       <div class="input-toggle">
+        <button class="toggle-btn" id="bookBtn" type="button" title="Abrir el libro en el set elegido" aria-label="Abrir el libro">&#128214;</button>
         <button class="toggle-btn active" id="tabClock" type="button">Clock</button>
         <button class="toggle-btn" id="tabPiano" type="button">Piano</button>
         <button class="toggle-btn" id="tabGuitar" type="button" title="Guitar: diapasón básico de guitarra (afinación estándar E A D G B E) con la cuerda al aire y 6 trastes. Toca notas que quedan seleccionadas igual que en Clock y Piano (mismas notas, mismo set).">Guitar</button>
@@ -6317,7 +6318,7 @@ const SF_EXTRA_DIR = "Extra v2";
 // Teléfono: solo los sonidos básicos (ni se cargan ni se descargan los extras). ?todo fuerza todo; ?noextras fuerza básicos en cualquier equipo.
 const SF_SOLO_BASICOS = /[?&]noextras\b/.test(location.search) ||
   (/iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) && !/[?&]todo\b/.test(location.search));
-document.getElementById("testBanner").textContent = "TEST 6 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
+document.getElementById("testBanner").textContent = "TEST 7 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
 const HIFI_MANIFEST_URL = SF_ROOT_DIR.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(SF_EXTRA_DIR) + "/manifest.json";
 // Fallback embebido si Soundfonts v2/Extra v2/manifest.json todavía no existe
 // en el repo o falla el fetch — mismo contenido que HIFI_FILES tenía
@@ -12509,6 +12510,15 @@ function runAnalysis() {
       el("multiSetsClearBtn").addEventListener("click", clearMemory);
       if(el("multiSetsRandomFillBtn")) el("multiSetsRandomFillBtn").addEventListener("click", function(){ window.__oneSet = false; randomFill(); });
       window.__multiSetsRandomFillCount = randomFill; // creatura: llena solo N casilleros (1-5)
+      window.__multiSetsFillWith = function(pcs){ // 🎼 Compositor del libro: un solo casillero con ese set
+        window.__ivecNext = null;
+        slots = [pcs.slice()];
+        status("Set from the book.");
+        active = true;
+        resetting = true;
+        try{ clearNotes(); }finally{ resetting = false; }
+        refreshUI();
+      };
       // Compose sin set elegido: UN set al azar con la misma regla de CreaturA (solo sets del índice, más probable cuanto mayor jerarquía, 3..máx notas del slider, tónica al azar). No toca las memorias.
       window.__multiSetsBellaPickOne = function(){
         var maxN = randomMaxNotes();
@@ -29619,6 +29629,7 @@ function runAnalysis() {
           SL("Swing", swC.checked ? "on · " + swS.value + "%" : "off");
         }
     }
+    var fixedSet = null;   // 🎼 Compositor del libro: One.Set con este único set
     function randomizeAndFill(bella){
         randomizeSliders();
 
@@ -29635,6 +29646,11 @@ function runAnalysis() {
         setChecked("multiSetsModeMixed", true);
         // Cantidad de sets al azar: 2, 3, 4 o 5 (multi set), con igual probabilidad (25% cada uno).
         var nSets = 2 + Math.floor(Math.random() * 4);
+        if(fixedSet){
+          SL("Set del libro", fixedSet.join(" "));
+          window.__multiSetsFillWith(fixedSet);
+          return;
+        }
         SL("Sets al azar", nSets + " sets · máx " + maxN + " notas");
         // bella: false = CreaturaRandom, true = CreaturA, "intervalic" = CreaturaIntervalic.
         var fillFn = bella === "intervalic" ? window.__multiSetsIntervalicFillCount
@@ -29905,6 +29921,17 @@ function runAnalysis() {
     // COMPÁS (time signature) que dejó escrito: mismos sliders al azar (Chromatism, Chords, Triplets, Spaces, Rapid runs,
     // Simplicity, Melody n2, Cycles), tempo y presets al azar, Detener, espera 2s y Regenerar. NO hace Random Fill (no cambia
     // el set) y destilda Mix time signatures (respeta el compás elegido).
+    window.__oneSetWith = async function(pcs){
+      if(running) return;
+      fixedSet = pcs.slice();
+      try{
+        var p = runCreatura("oneset");   // el fill corre antes del primer await
+        fixedSet = null;
+        await p;
+        window.__radioKind = null;       // RadioMode no reemplaza el set elegido
+      } finally { fixedSet = null; }
+    };
+
     window.__composeCreatura = async function(){
       if(running) return;
       running = true;
@@ -31590,6 +31617,7 @@ function runAnalysis() {
     if (/^Soundfonts v2\/.+\.sf2$/i.test(p)) return "sf2";
     if (/^(Soundfonts v2|Midi|Avatar(e?s)?|BAckgrounds|Favorites|Band in a box SONGS|Styles)\//i.test(p) && !/\.pdf$/i.test(p)) return "file";
     if (/^Tools and docs\/ireal(\.html|-default\.txt)$/.test(p)) return "file";
+    if (p === "libro.html") return "file";
     return null;
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -32920,6 +32948,53 @@ try{
   }
 })();
 </script>
-<a href="libro.html" target="_blank" rel="noopener" title="El libro — Stoikheion · Elementos musicales, todos los sets" aria-label="Abrir el libro" style="position:fixed;left:8px;bottom:8px;z-index:100000;width:46px;height:46px;border-radius:50%;background:#1e1b2c;border:1px solid #8a6f2e;display:flex;align-items:center;justify-content:center;font-size:22px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.4);">📖</a>
+<div id="bookOverlay" hidden style="position:fixed;inset:0;z-index:100001;background:#161513;">
+  <iframe id="bookFrame" title="El libro — Stoikheion" style="width:100%;height:100%;border:0;"></iframe>
+  <button type="button" id="bookCloseBtn" title="Cerrar el libro" aria-label="Cerrar el libro" style="position:absolute;right:12px;bottom:12px;width:46px;height:46px;border-radius:50%;background:#1e1b2c;color:#fff;border:1px solid #8a6f2e;font-size:20px;cursor:pointer;">&#10005;</button>
+</div>
+<button type="button" class="chip primary" id="bookComposeGo" hidden style="position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:100002;font-size:18px;padding:14px 22px;box-shadow:0 4px 20px rgba(0,0,0,.5);"></button>
+<script>
+// ---- 📖 El libro (libro.html) dentro de la página y su 🎼 Compositor musical (One.Set con un solo set) ----
+(function(){
+  var ov = document.getElementById("bookOverlay"), fr = document.getElementById("bookFrame"), go = document.getElementById("bookComposeGo"), n = 0;
+  function openBook(){
+    var pcs = Array.from(selected).sort(function(a, b){ return a - b; }), code = "";
+    if(pcs.length){ var an = analyze(CHORDS_DATA, pcs); code = an.solomon_code || an.forte_code || ""; }
+    // Sin set elegido: el libro queda donde estaba.
+    if(code) fr.src = "libro.html#" + code + "/" + pcs.join("-") + "/" + (++n);
+    else if(!fr.getAttribute("src")) fr.src = "libro.html";
+    var tb = document.getElementById("testBanner"); ov.style.top = (tb ? tb.offsetHeight : 0) + "px";   // el cartel TEST no tapa la cabecera del libro
+    ov.hidden = false;
+  }
+  function closeBook(){ ov.hidden = true; }
+  function compose(pcs){
+    closeBook();
+    if(typeof window.__oneSetWith === "function") window.__oneSetWith(pcs);
+  }
+  function clean(list){
+    if(!Array.isArray(list)) return [];
+    return list.map(Number).filter(function(p, i, a){ return p >= 0 && p < 12 && p === Math.floor(p) && a.indexOf(p) === i; }).sort(function(a, b){ return a - b; });
+  }
+  document.getElementById("bookBtn").addEventListener("click", openBook);
+  document.getElementById("bookCloseBtn").addEventListener("click", closeBook);
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape" && !ov.hidden) closeBook(); });
+  window.addEventListener("message", function(e){
+    if(e.source !== fr.contentWindow || !e.data || e.data.type !== "stoikheion-compose") return;
+    var pcs = clean(e.data.pcs);
+    if(pcs.length >= 2) compose(pcs);
+  });
+  // libro.html abierto solo (fuera de la página): llega como index.html#compose=0-4-7. El navegador pide un toque para dar sonido.
+  var m = /^#compose=([0-9-]+)$/.exec(location.hash);
+  if(m){
+    var pcs = clean(m[1].split("-"));
+    history.replaceState(null, "", location.pathname + location.search);
+    if(pcs.length >= 2){
+      go.textContent = "▶ Componer con " + pcs.map(function(p){ return NOTE_NAMES[p]; }).join(" ");
+      go.hidden = false;
+      go.addEventListener("click", function(){ go.hidden = true; compose(pcs); });
+    }
+  }
+})();
+</script>
 </body>
 </html>
