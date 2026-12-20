@@ -2025,6 +2025,54 @@ function bookSetOf(ov,n=3){const map={};if(!ov)return map;ov.cells.filter(c=>c.c
  const cl=t=>(t||'').replace(/\s+/g,' ').trim();
  map[lab.t]={set:k>=0?row[k].t.trim():null,notes:nt,name:cl(row[0]&&row[0].t),slash:cl(row[1]&&row[1].t),cif:k>0?cl(row[k-1].t):''}});return map}
 const nz=c=>(c||'').replace(/[zZ]/,'').toUpperCase();
+
+const DSBOOK={"A":[[4,6,5,3],[4,5,5,3],[4,3,5,1],[4,1,5,1],[3,4,4,1],[3,2,4,1],[2,5,3,2],[2,3,3,2],[1,7,2,3],[1,5,2,3],[0,8,1,5],[0,7,1,5],[0,5,1,3],[0,3,1,3],[0,1,1,0],[0,0,1,0]],"B":[[4,8,5,5],[4,6,5,5],[3,9,4,6],[3,7,4,6],[2,10,3,7],[2,9,3,7],[2,7,3,5],[2,5,3,5],[1,8,2,5],[1,7,2,5],[0,10,1,7],[0,8,1,7],[0,7,1,5],[0,5,1,5]],"C":[[4,13,5,10],[4,12,5,10],[4,10,5,8],[4,8,5,8],[3,10,4,8],[3,9,4,8],[2,12,3,9],[2,10,3,9],[2,9,3,7],[2,7,3,7],[1,10,2,7],[1,8,2,7],[0,12,1,10],[0,10,1,10]],"D":[[4,15,5,12],[4,13,5,12],[3,16,4,13],[3,14,4,13],[2,17,3,14],[2,15,3,14],[2,14,3,12],[2,12,3,12],[1,15,2,12],[1,14,2,12],[0,17,1,14],[0,15,1,14],[0,13,1,12],[0,12,1,12]]};
+function dsRuns(P,w0,w1){const S=new Set(P),notes=[];for(let p=36;p<96;p++)if(S.has(p%12))notes.push(p);
+ const cells={};for(let s=0;s<6;s++)for(let f=w0;f<=w1;f++){const p=TUN[s]+f;if(S.has(p%12))(cells[p]=cells[p]||[]).push([s,f])}
+ const G=new Map();
+ for(let hs=1;hs<6;hs++)for(let hf=w0;hf<=w1;hf++){const hp=TUN[hs]+hf;if(!S.has(hp%12))continue;
+  for(let L=1;L<notes.length;L++){const out=[];let ok=true;for(const k of [L,L-1]){const lp=notes[k],c=(cells[lp]||[]).find(x=>x[0]===hs-1),d=hp-lp;if(!c||d<1||d>5){ok=false;break}out.push(c)}
+   if(ok){if(!G.has(L))G.set(L,[]);G.get(L).push([hs,hf,out])}}}
+ const memo=new Map();
+ const chain=(L,hs)=>{const key=L*10+hs;if(memo.has(key))return memo.get(key);let res=[0,[]];for(const g of (G.get(L)||[])){if(g[0]>hs)continue;const sub=chain(L-2,g[0]),cand=[1+sub[0],[g].concat(sub[1])];if(cand[0]>=res[0])res=cand}memo.set(key,res);return res};
+ let best=[0,[]];for(const L of G.keys()){const c=chain(L,5);if(c[0]>best[0])best=c}
+ const dy=[];best[1].forEach(g=>g[2].forEach(c=>dy.push([c,[g[0],g[1]]])));return {n:best[0],dy}}
+function dsPositions(P,W=7,minG=4,maxF=19){const found=[];
+ for(let w0=0;w0<=maxF-W+1;w0++){const r=dsRuns(P,w0,w0+W-1);if(r.n>=minG)found.push(r)}
+ const kept=[];found.forEach(r=>{const cs=new Set();r.dy.forEach(d=>d.forEach(c=>cs.add(c[0]+':'+c[1])));
+  const dup=kept.some(k=>{let m=0;cs.forEach(x=>{if(k.cs.has(x))m++});return m/cs.size>0.4});if(!dup)kept.push({dy:r.dy,cs})});
+ return kept}
+function dsFromBook(P){const A=[...P].sort((a,b)=>a-b),CM=[0,2,4,5,7,9,11];let d=-1;for(let t=0;t<12;t++){const x=CM.map(p=>(p+t)%12).sort((a,b)=>a-b);if(x.join()===A.join()){d=t;break}}
+ if(d<0)return null;const out=[];Object.keys(DSBOOK).forEach(k=>{let dy=DSBOOK[k].map(q=>[[q[0],q[1]+d],[q[2],q[3]+d]]);const fr=dy.flatMap(x=>[x[0][1],x[1][1]]);
+  if(Math.max(...fr)>22){if(Math.min(...fr)-12>=0)dy=dy.map(x=>[[x[0][0],x[0][1]-12],[x[1][0],x[1][1]-12]]);else return}out.push({dy})});return out}
+function dsSVG(dy,label){const fr=dy.flatMap(x=>[x[0][1],x[1][1]]),f0=Math.max(0,Math.min(...fr)-1),f1=Math.max(...fr)+1,n=f1-f0+1,L=30,R=10,T=14,SP=26,W=680,cw=Math.min(70,(W-L-R)/n),X=f=>L+(f-f0+.5)*cw,Y=s=>T+(5-s)*SP,H=T+5*SP+30,SN=['E','A','D','G','B','e'];
+ const RB=['#B5D4F4','#85B7EB','#378ADD','#185FA5','#0C447C','#042C53'],RC=['#F5C4B3','#F0997B','#D85A30','#993C1D','#712B13','#4A1B0C'];
+ const hx=h=>[1,3,5].map(k=>parseInt(h.substr(k,2),16)),mkc=R_=>(k,m)=>{const p=m<2?0:k/(m-1)*(R_.length-1),a=Math.floor(p),b=Math.min(a+1,R_.length-1),t=p-a,A=hx(R_[a]),B=hx(R_[b]);return 'rgb('+A.map((v,j)=>Math.round(v+(B[j]-v)*t)).join(',')+')'},cB=mkc(RB),cC=mkc(RC);
+ const svg=el('svg',{viewBox:'0 0 '+(L+n*cw+R)+' '+H,width:L+n*cw+R,height:H,style:'max-width:100%;height:auto',role:'img','aria-label':label});const m=dy.length,refs=dy.map(()=>[]);
+ for(let k=0;k<=n;k++)svg.appendChild(el('line',{x1:L+k*cw,x2:L+k*cw,y1:T,y2:T+5*SP,stroke:'var(--mut)','stroke-width':(f0===0&&k===1)?3:1,opacity:.45}));
+ for(let s=0;s<6;s++){svg.appendChild(el('line',{x1:L,x2:L+n*cw,y1:Y(s),y2:Y(s),stroke:'var(--mut)','stroke-width':1,opacity:.6}));svg.appendChild(el('text',{x:L-8,y:Y(s)+4,'text-anchor':'end','font-size':11,fill:'var(--mut)'},SN[s]))}
+ for(let f=f0;f<=f1;f++)svg.appendChild(el('text',{x:X(f),y:T+5*SP+18,'text-anchor':'middle','font-size':11,fill:'var(--mut)'},String(f)));
+ const cells={},get=(s,f)=>cells[s+':'+f]||(cells[s+':'+f]={s:s,f:f,lo:[],up:[]});
+ dy.forEach((q,k)=>{get(q[0][0],q[0][1]).lo.push(k);get(q[1][0],q[1][1]).up.push(k)});
+ const rng=a=>a.length===1?String(a[0]+1):(a[0]+1)+(a.length===2?'\u00b7':'\u2013')+(a[a.length-1]+1);
+ const grp=[];dy.forEach((q,k)=>{const l=grp[grp.length-1];if(l&&l.us===q[1][0]&&l.uf===q[1][1])l.m.push(k);else grp.push({us:q[1][0],uf:q[1][1],m:[k]})});
+ grp.forEach(g=>{const c=cB(g.m[0],m),ln=(x1,y1,x2,y2)=>svg.appendChild(el('line',{x1,y1,x2,y2,stroke:c,'stroke-width':2.5,'stroke-linecap':'round',opacity:.9})),P_=g.m.map(k=>[X(dy[k][0][1]),Y(dy[k][0][0])]);
+  if(P_.length===1){ln(P_[0][0],P_[0][1],X(g.uf),Y(g.us));return}const a=P_[0],b=P_[P_.length-1];ln(a[0],a[1],b[0],b[1]);ln((a[0]+b[0])/2,(a[1]+b[1])/2,X(g.uf),Y(g.us))});
+ const txtc=k=>k>=m*0.4?'#fff':'#04342C';
+ Object.values(cells).forEach(c=>{const x=X(c.f),y=Y(c.s),lt=c.lo.length?rng(c.lo):'',ut=c.up.length?rng(c.up):'',wl=lt?Math.max(18,lt.length*7+8):0,wu=ut?Math.max(18,ut.length*7+8):0,x0=x-(wl+wu)/2,both=lt&&ut,xl=x0+(ut?wu:0);
+  if(ut){const r=el('rect',{x:x0,y:y-10,width:wu+(both?4:0),height:20,rx:both?4:10,fill:cC(c.up[0],m),stroke:'var(--card)','stroke-width':1.5});svg.appendChild(r);svg.appendChild(el('text',{x:x0+wu/2,y:y+4,'text-anchor':'middle','font-size':11,'font-weight':500,fill:txtc(c.up[0])},ut));c.up.forEach(k=>refs[k].push(r))}
+  if(lt){const r=el('rect',{x:xl,y:y-10,width:wl,height:20,rx:both?4:10,fill:cB(c.lo[0],m),stroke:'var(--card)','stroke-width':1.5});svg.appendChild(r);svg.appendChild(el('text',{x:xl+wl/2,y:y+4,'text-anchor':'middle','font-size':11,'font-weight':500,fill:txtc(c.lo[0])},lt));c.lo.forEach(k=>refs[k].push(r))}});
+ return {svg,refs}}
+function dsPlay(dy,refs,gap=0.32){dy.forEach((q,k)=>{pluck(midi(q[0][0],q[0][1]),k*gap,0.8);pluck(midi(q[1][0],q[1][1]),k*gap+0.012,0.8);
+  setTimeout(()=>refs[k].forEach(r=>{r.setAttribute('stroke','var(--ink)');r.setAttribute('stroke-width',3);setTimeout(()=>{r.setAttribute('stroke','var(--card)');r.setAttribute('stroke-width',1.5)},gap*900)}),k*gap*1000)})}
+function dsRender(box,P,n){const bk=dsFromBook(P),pos=bk||dsPositions(P);
+ box.appendChild(el_('p',{class:'note'},bk?'Del libro (p. 831, set 7-35): las 4 posiciones tal como están impresas, transpuestas a esta tónica.':'Calculado con el criterio de tu p. 831: dos notas en cuerdas contiguas (de 2ª menor a 4ª justa, ambas del set); la voz grave baja una nota del set por dyad; la voz aguda se mantiene dos dyads y después cambia; todo dentro de una ventana de 7 trastes; los pares de cuerdas van de agudas a graves. Son una propuesta calculada, no digitaciones del libro.'));
+ if(!pos.length){box.appendChild(el_('p',{class:'note'},'Con este set no se encuentran corridas de dyads con ese criterio.'));return}
+ pos.forEach((p,i)=>{const fr=p.dy.flatMap(x=>[x[0][1],x[1][1]]),nm=String.fromCharCode(65+i),h=el_('div',{style:'display:flex;align-items:center;gap:10px;margin:14px 0 2px'});
+  h.appendChild(el_('span',{class:'note',style:'margin:0'},'Posición '+nm+' · '+p.dy.length+' dyads · trastes '+Math.min(...fr)+'–'+Math.max(...fr)));
+  const pb=el_('button',{class:'play',style:'font-size:12px;padding:2px 10px'},'▶');h.appendChild(pb);box.appendChild(h);
+  const r=dsSVG(p.dy,'Posición '+nm+': '+p.dy.length+' dyads numerados');box.appendChild(r.svg);pb.onclick=()=>dsPlay(p.dy,r.refs)});
+ const lg=el_('div',{class:'note',style:'margin-top:10px'});lg.innerHTML='Azul = nota grave, naranja = nota aguda; de claro (primero) a oscuro (último). Línea entre las dos graves que comparten aguda; de su punto medio sale la línea a la aguda. Cápsula partida: la misma nota hace de aguda y de grave (aguda a la izquierda, grave a la derecha).';box.appendChild(lg)}
 function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=baseFor(code),n=e['pitch-classes'].length;setRolesFrom(base);
  const nv=BOOK.nav.find(x=>x.f===code);const title=nv?nv.t.split(' / ')[0]:fullName(code);
  m.appendChild(el_('h1',null,title));
@@ -2092,9 +2140,10 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   mkl('Acordes',CRIT.acordes.reglas);mkl('Arpegios',CRIT.arpegios.reglas);secGroup.appendChild(d)}
  m.appendChild(h2('Diapasón: mapa, acordes y arpegios'));
  let T=0;const rs=el_('div',{class:'rootsel'});rs.appendChild(el_('span',{class:'note'},'Tónica (1): '));const mapBox=el_('div'),chBox=el_('div'),arBox=el_('div');
+ const dsDet=el_('details',{class:'sec'});dsDet.appendChild(el_('summary',null,'Double stops: dyads descendentes (2ª a 4ª)'));const dsBody=el_('div');dsDet.appendChild(dsBody);let dsP=null,dsDirty=false;const dsFill=()=>{dsBody.innerHTML='';dsDirty=false;dsRender(dsBody,dsP,n)};const dsUpdate=P=>{dsP=P;dsDirty=true;if(n<4||n>8){dsDet.style.display='none';return}dsDet.style.display='';if(dsDet.open)dsFill()};dsDet.addEventListener('toggle',()=>{if(dsDet.open&&dsDirty)dsFill()});
  const bts=N.map((nm,i)=>{const b=el_('button',{'aria-pressed':i===0},nm);b.onclick=()=>{T=i;bts.forEach((x,j)=>x.setAttribute('aria-pressed',j===i));draw()};rs.appendChild(b);return b});m.appendChild(rs);
  const lg2=el_('div',{class:'legend'});Object.values(roles).sort((a,b)=>a.i-b.i).forEach(r=>{const s=el_('span');s.innerHTML='<i style="background:'+RC[r.i]+'"></i>'+r.label;lg2.appendChild(s)});m.appendChild(lg2);
- m.appendChild(mapBox);m.appendChild(secGroup);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Acordes'));m.appendChild(chBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Arpegios'));m.appendChild(arBox);
+ m.appendChild(mapBox);m.appendChild(secGroup);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Acordes'));m.appendChild(chBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Arpegios'));m.appendChild(arBox);m.appendChild(dsDet);
  /* libro: acordes y arpegios por tónica */
  const bookCh={},bookAr={};let bcTot=0,bcHit=0,baTot=0,baHit=0;const allV={};
  if(ch){ch.open.forEach(o=>{const pcs=o.notes.map(x=>(TUN[x[0]]+x[1])%12),t=o.t!==undefined?o.t:fitBase(base,pcs);if(t!==null)(bookCh[t]=bookCh[t]||[]).push(o.notes)});
@@ -2157,7 +2206,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   const arps=[];ba.forEach(a=>arps.push({seq:a,k:'book'}));B.slice(0,48).forEach(b=>{if(!bAsig.has(sig(b)))arps.push({seq:b,k:'alg'})});
   const ah=el_('div');arBox.appendChild(ah);paged(arBox,ah,arps,(a)=>{const i=ah.childNodes.length;const seq=a.seq;const vis=seq.filter(x=>x[3]!==2);const c=el_('div',{class:'card arp'+(a.k==='alg'?' alg':'')});const A=el_('div',{class:'a'}),Bd=el_('div',{class:'b'});
    const bx=boxSVG(vis,i);A.appendChild(bx.svg);const st=staffSVG(seq);Bd.appendChild(st);Bd.appendChild(tabSVG(vis));if(a.k==='alg')A.appendChild(el_('span',{class:'tag'},'algoritmo'));c.appendChild(A);c.appendChild(Bd);
-   c.addEventListener('click',()=>{playArp(seq,bx.dots);const ne=seq.map((_,k)=>st.__notes[k].el);let pos=0;seq.forEach((q,k)=>{setTimeout(()=>flash(ne[k],Math.max(160,q[2]*0.13*900)),pos*0.13*1000);pos+=q[2]})});ah.appendChild(c)},12)}
+   c.addEventListener('click',()=>{playArp(seq,bx.dots);const ne=seq.map((_,k)=>st.__notes[k].el);let pos=0;seq.forEach((q,k)=>{setTimeout(()=>flash(ne[k],Math.max(160,q[2]*0.13*900)),pos*0.13*1000);pos+=q[2]})});ah.appendChild(c)},12);dsUpdate(P)}
  draw();
  if(wantPcs&&wantPcs.length===base.pcs.length){const t=[...Array(12).keys()].find(t=>base.pcs.every(p=>wantPcs.includes((p+t)%12)));if(t)bts[t].click();if(t===undefined){fixed=wantPcs;rs.addEventListener('click',()=>{fixed=null})}}
  if(ch){m.appendChild(note(COV))}
