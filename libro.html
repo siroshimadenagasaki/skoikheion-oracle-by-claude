@@ -63,6 +63,8 @@ details.sec>summary::before{content:'+';display:inline-flex;align-items:center;j
 details.sec[open]>summary::before{content:'\2212'}
 details.sec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
 details.sec>summary:hover::before{border-color:var(--ink);color:var(--ink)}
+.refgrid{display:grid;grid-template-columns:repeat(6,max-content);gap:12px 0;overflow-x:auto;padding-bottom:6px}
+.refbtn[aria-pressed=true]{background:#2fb344;border-color:#2fb344;color:#fff}
 .chipw{display:inline-flex;align-items:center;margin:2px 6px 2px 0}
 .chipw .chip{margin:0 0 0 2px}
 button.cplay{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:5px;font-size:9px;line-height:1;padding:3px 5px;cursor:pointer}
@@ -2119,8 +2121,31 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   const secs={},other=[];items.forEach(it=>{const ss=it.notes.map(q=>6-q[0]).sort((x,y)=>x-y),contig=ss[ss.length-1]-ss[0]+1===ss.length;
    if(contig&&ss.length>=3){const key=ss.length+'|'+ss[0];(secs[key]=secs[key]||{ss:ss,items:[]}).items.push(it)}else other.push(it)});
   {const first=Object.values(secs).sort((x,y)=>x.ss.length-y.ss.length||x.ss[0]-y.ss[0])[0];LBLMAP=buildLabels(first?first.items.map(i=>i.notes):items.map(i=>i.notes),items.map(i=>i.notes).concat(V))}
-  const addSec=(title,list)=>{const w=el_('div',{style:'margin:14px 0 6px'});w.appendChild(el_('h4',{style:'margin:14px 0 8px;font-weight:600'},title+' ('+list.length+')'));const g=el_('div',{class:'grid2'});w.appendChild(g);chBox.appendChild(w);paged(w,g,list,it=>g.appendChild(mk(it)))};
-  Object.values(secs).sort((x,y)=>x.ss.length-y.ss.length||x.ss[0]-y.ss[0]).forEach(S=>{S.items.sort(posCmp);addSec('Cuerdas '+S.ss.join('-'),S.items)});
+  const refInfo=list=>{let pr=null,pst=null;return list.map(it=>{const fr=it.notes.map(q=>q[1]),mnF=Math.min(...fr.filter(f=>f>0),99),mxF=Math.max(...fr),start=pr===null||mnF===99?(mnF===99?1:mnF):Math.min(pr,mnF),n=Math.max(3,mxF-start+1),o={start,n,ref:mxF,pRef:pr,pStart:pst};pr=mxF;pst=start;return o})};
+  const mkRef=(it,i,list,K)=>{const o=it.__info,AZ=30,LB=18,SS=16,RR=20,top=30,x0=AZ+LB,n=o.n,W=x0+5*SS+6,H=top+n*RR+26,nm=it.notes.map(q=>N[(TUN[q[0]]+q[1])%12]).join('·');
+   const c=el_('div',{style:'cursor:pointer'}),svg=el('svg',{viewBox:'0 0 '+W+' '+H,width:W,height:H,role:'img','aria-label':'Acorde '+nm+' desde el traste '+o.start});
+   ['E','A','D','G','B','e'].forEach((t,j)=>svg.appendChild(el('text',{x:x0+j*SS,y:top-16,'text-anchor':'middle','font-size':11,fill:'var(--mut)'},t)));
+   svg.appendChild(el('rect',{x:x0,y:top,width:5*SS,height:n*RR,fill:'var(--card)'}));
+   for(let r=0;r<=n;r++)svg.appendChild(el('line',{x1:x0,x2:x0+5*SS,y1:top+r*RR,y2:top+r*RR,stroke:'var(--mut)','stroke-width':1}));
+   for(let j=0;j<6;j++)svg.appendChild(el('line',{x1:x0+j*SS,x2:x0+j*SS,y1:top,y2:top+n*RR,stroke:'var(--mut)','stroke-width':1}));
+   for(let r=0;r<n;r++)svg.appendChild(el('text',{x:x0-9,y:top+r*RR+RR/2+4,'text-anchor':'end','font-size':11,fill:'var(--mut)'},String(o.start+r)));
+   const rf=o.pRef,inWin=rf!==null&&rf>=o.start&&rf<o.start+n,prev=i>0?list[i-1]:null;
+   if(inWin&&prev)prev.notes.forEach(q=>{if(q[1]===rf)svg.appendChild(el('circle',{cx:x0+q[0]*SS,cy:top+(rf-o.start+.5)*RR,r:6,fill:'var(--mut)',stroke:'var(--ink)','stroke-width':1}))});
+   const dots=[];it.notes.forEach(([si,f])=>{const cx=x0+si*SS;if(f===0){svg.appendChild(el('circle',{cx,cy:top-5,r:3.5,fill:'none',stroke:'var(--ink)'}));return}
+    const d=el('circle',{cx,cy:top+(f-o.start+.5)*RR,r:6,fill:COL[(TUN[si]+f)%12],stroke:'var(--ink)','stroke-width':1});svg.appendChild(d);dots.push(d)});
+   if(inWin&&prev&&i%K!==0){const y1=top+(rf-o.pStart+.5)*RR,y2=top+(rf-o.start+.5)*RR,xe=AZ-4;
+    svg.appendChild(el('path',{d:'M2 '+y1+' C14 '+y1+' '+(xe-10)+' '+y2+' '+xe+' '+y2,fill:'none',stroke:'#2fb344','stroke-width':2.5}));
+    svg.appendChild(el('polyline',{points:(xe-6)+','+(y2-5)+' '+xe+','+y2+' '+(xe-6)+','+(y2+5),fill:'none',stroke:'#2fb344','stroke-width':2.5}))}
+   svg.appendChild(el('text',{x:x0+2.5*SS,y:top+n*RR+18,'text-anchor':'middle','font-size':12,fill:'var(--ink)'},nm));
+   c.appendChild(svg);c.addEventListener('click',()=>playChord(it.notes,dots));return c};
+  const addSec=(title,list,canRef)=>{const w=el_('div',{style:'margin:14px 0 6px'}),hd=el_('div',{style:'display:flex;align-items:center;gap:10px;margin:14px 0 8px'});hd.appendChild(el_('h4',{style:'margin:0;font-weight:600'},title+' ('+list.length+')'));
+   const g=el_('div',{class:'grid2'});let refOn=false,more=null;
+   const build=()=>{g.innerHTML='';if(more)more.remove();const K=6;
+    if(refOn){const inf=refInfo(list);list.forEach((it,i)=>{it.__info=inf[i]});g.className='refgrid'}else g.className='grid2';
+    paged(w,g,list,it=>g.appendChild(refOn?mkRef(it,list.indexOf(it),list,K):mk(it)));more=w.lastChild};
+   if(canRef&&n<=6){const rb=el_('button',{class:'play refbtn','aria-pressed':'false',style:'font-size:12px;padding:2px 10px'},'reference');rb.onclick=()=>{refOn=!refOn;rb.setAttribute('aria-pressed',refOn);build()};hd.appendChild(rb)}
+   w.appendChild(hd);w.appendChild(g);chBox.appendChild(w);build()};
+  Object.values(secs).sort((x,y)=>x.ss.length-y.ss.length||x.ss[0]-y.ss[0]).forEach(S=>{S.items.sort(posCmp);addSec('Cuerdas '+S.ss.join('-'),S.items,true)});
   other.sort(posCmp);if(other.length)addSec('Acordes abiertos y otros (cuerdas salteadas u otro registro de cuerdas)',other);
   if(!items.length)chBox.appendChild(el_('p',{class:'note'},'Sin acordes en esta tónica.'));
   const rest=V.filter(v=>!bsig.has(sig(v))&&!csig.has(sig(v))).map(v=>({notes:v,k:'alg2'}));rest.sort((a,b)=>mf(a)-mf(b));
