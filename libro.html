@@ -1619,8 +1619,8 @@ function pluck(m,when=0,gain=1){try{ctx=ctx||new (window.AudioContext||window.we
  if(!sfPlay(SND,m,t0,gain)){const s=ctx.createBufferSource();s.buffer=buf(m);const g=ctx.createGain();g.gain.value=gain;s.connect(g).connect(OUT());s.start(t0)}}catch(e){console.error(e)}}
 try{ctx=new (window.AudioContext||window.webkitAudioContext)();sfLoad(SND)}catch(e){}
 (function(){const r=document.getElementById('vol');r.value=VOL;r.oninput=()=>{VOL=parseFloat(r.value);try{localStorage.setItem('stk_vol',VOL)}catch(e){};if(ctx&&ctx.__m)ctx.__m.gain.value=VOL*VOL}})();
-(function(){const L=document.querySelector('.layout'),b=document.getElementById('navbtn');let off=false;try{off=localStorage.getItem('stk_navoff')==='1'}catch(e){}
- const ap=()=>{L.classList.toggle('navoff',off);b.textContent=off?'☰ Índice':'☰'};ap();b.onclick=()=>{off=!off;try{localStorage.setItem('stk_navoff',off?'1':'0')}catch(e){};ap()}})();
+(function(){const L=document.querySelector('.layout'),b=document.getElementById('navbtn');let off=true;try{const v=localStorage.getItem('stk_navoff2');if(v!==null)off=v==='1'}catch(e){}
+ const ap=()=>{L.classList.toggle('navoff',off);b.textContent=off?'☰ Índice':'☰'};ap();b.onclick=()=>{off=!off;try{localStorage.setItem('stk_navoff2',off?'1':'0')}catch(e){};ap()}})();
 function flash(node,ms){if(!node)return;node.classList.add('hit');setTimeout(()=>node.classList.remove('hit'),ms)}
 function playChord(notes,dots){notes.forEach(([s,f],i)=>{pluck(midi(s,f),i*0.045,0.8)});if(dots)dots.forEach(d=>flash(d,700))}
 function playSeq(notes,dots,step=0.16){notes.forEach(([s,f],i)=>{pluck(midi(s,f),i*step,0.9);setTimeout(()=>flash(dots&&dots[i],step*900),i*step*1000)})}
@@ -2122,21 +2122,21 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
    if(contig&&ss.length>=3){const key=ss.length+'|'+ss[0];(secs[key]=secs[key]||{ss:ss,items:[]}).items.push(it)}else other.push(it)});
   {const first=Object.values(secs).sort((x,y)=>x.ss.length-y.ss.length||x.ss[0]-y.ss[0])[0];LBLMAP=buildLabels(first?first.items.map(i=>i.notes):items.map(i=>i.notes),items.map(i=>i.notes).concat(V))}
   const refInfo=list=>{let pr=null,pst=null;return list.map(it=>{const fr=it.notes.map(q=>q[1]),mnF=Math.min(...fr.filter(f=>f>0),99),mxF=Math.max(...fr),start=pr===null||mnF===99?(mnF===99?1:mnF):Math.min(pr,mnF),n=Math.max(3,mxF-start+1),o={start,n,ref:mxF,pRef:pr,pStart:pst};pr=mxF;pst=start;return o})};
-  const mkRef=(it,i,list,K)=>{const o=it.__info,AZ=30,LB=18,SS=16,RR=20,top=30,x0=AZ+LB,n=o.n,W=x0+5*SS+6,H=top+n*RR+26,nm=it.notes.map(q=>N[(TUN[q[0]]+q[1])%12]).join('·');
+  const mkRef=(it,i,list,K)=>{const o=it.__info,AZ=38,LB=24,SS=24,RR=30,top=36,x0=AZ+LB,n=o.n,W=x0+5*SS+14,H=top+n*RR+30,nm=it.notes.map(q=>N[(TUN[q[0]]+q[1])%12]).join('·');
    const c=el_('div',{style:'cursor:pointer'}),svg=el('svg',{viewBox:'0 0 '+W+' '+H,width:W,height:H,role:'img','aria-label':'Acorde '+nm+' desde el traste '+o.start});
-   ['E','A','D','G','B','e'].forEach((t,j)=>svg.appendChild(el('text',{x:x0+j*SS,y:top-16,'text-anchor':'middle','font-size':11,fill:'var(--mut)'},t)));
+   ['E','A','D','G','B','e'].forEach((t,j)=>svg.appendChild(el('text',{x:x0+j*SS,y:top-20,'text-anchor':'middle','font-size':14,fill:'var(--mut)'},t)));
    svg.appendChild(el('rect',{x:x0,y:top,width:5*SS,height:n*RR,fill:'var(--card)'}));
    for(let r=0;r<=n;r++)svg.appendChild(el('line',{x1:x0,x2:x0+5*SS,y1:top+r*RR,y2:top+r*RR,stroke:'var(--mut)','stroke-width':1}));
    for(let j=0;j<6;j++)svg.appendChild(el('line',{x1:x0+j*SS,x2:x0+j*SS,y1:top,y2:top+n*RR,stroke:'var(--mut)','stroke-width':1}));
-   for(let r=0;r<n;r++)svg.appendChild(el('text',{x:x0-9,y:top+r*RR+RR/2+4,'text-anchor':'end','font-size':11,fill:'var(--mut)'},String(o.start+r)));
+   for(let r=0;r<n;r++)svg.appendChild(el('text',{x:x0-10,y:top+r*RR+RR/2+5,'text-anchor':'end','font-size':14,fill:'var(--mut)'},String(o.start+r)));
    const rf=o.pRef,inWin=rf!==null&&rf>=o.start&&rf<o.start+n,prev=i>0?list[i-1]:null;
-   if(inWin&&prev)prev.notes.forEach(q=>{if(q[1]===rf)svg.appendChild(el('circle',{cx:x0+q[0]*SS,cy:top+(rf-o.start+.5)*RR,r:6,fill:'var(--mut)',stroke:'var(--ink)','stroke-width':1}))});
-   const dots=[];it.notes.forEach(([si,f])=>{const cx=x0+si*SS;if(f===0){svg.appendChild(el('circle',{cx,cy:top-5,r:3.5,fill:'none',stroke:'var(--ink)'}));return}
-    const d=el('circle',{cx,cy:top+(f-o.start+.5)*RR,r:6,fill:COL[(TUN[si]+f)%12],stroke:'var(--ink)','stroke-width':1});svg.appendChild(d);dots.push(d)});
+   const dots=[];it.notes.forEach(([si,f])=>{const cx=x0+si*SS;if(f===0){svg.appendChild(el('circle',{cx,cy:top-7,r:4.5,fill:'none',stroke:'var(--ink)'}));return}
+    const d=el('circle',{cx,cy:top+(f-o.start+.5)*RR,r:9,fill:COL[(TUN[si]+f)%12],stroke:'var(--ink)','stroke-width':1});svg.appendChild(d);dots.push(d)});
+   if(inWin&&prev)prev.notes.forEach(q=>{if(q[1]===rf)svg.appendChild(el('circle',{cx:x0+q[0]*SS,cy:top+(rf-o.start+.5)*RR,r:4,fill:'none',stroke:'var(--ink)','stroke-width':1.5}))});
    if(inWin&&prev&&i%K!==0){const y1=top+(rf-o.pStart+.5)*RR,y2=top+(rf-o.start+.5)*RR,xe=AZ-4;
-    svg.appendChild(el('path',{d:'M2 '+y1+' C14 '+y1+' '+(xe-10)+' '+y2+' '+xe+' '+y2,fill:'none',stroke:'#2fb344','stroke-width':2.5}));
-    svg.appendChild(el('polyline',{points:(xe-6)+','+(y2-5)+' '+xe+','+y2+' '+(xe-6)+','+(y2+5),fill:'none',stroke:'#2fb344','stroke-width':2.5}))}
-   svg.appendChild(el('text',{x:x0+2.5*SS,y:top+n*RR+18,'text-anchor':'middle','font-size':12,fill:'var(--ink)'},nm));
+    svg.appendChild(el('path',{d:'M2 '+y1+' C14 '+y1+' '+(xe-10)+' '+y2+' '+xe+' '+y2,fill:'none',stroke:'#2fb344','stroke-width':3}));
+    svg.appendChild(el('polyline',{points:(xe-7)+','+(y2-6)+' '+xe+','+y2+' '+(xe-7)+','+(y2+6),fill:'none',stroke:'#2fb344','stroke-width':2.5}))}
+   svg.appendChild(el('text',{x:x0+2.5*SS,y:top+n*RR+20,'text-anchor':'middle','font-size':14,fill:'var(--ink)'},nm));
    c.appendChild(svg);c.addEventListener('click',()=>playChord(it.notes,dots));return c};
   const addSec=(title,list,canRef)=>{const w=el_('div',{style:'margin:14px 0 6px'}),hd=el_('div',{style:'display:flex;align-items:center;gap:10px;margin:14px 0 8px'});hd.appendChild(el_('h4',{style:'margin:0;font-weight:600'},title+' ('+list.length+')'));
    const g=el_('div',{class:'grid2'});let refOn=false,more=null;
