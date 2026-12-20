@@ -56,6 +56,17 @@ nav#nav a:hover em,nav#nav a.cur em{color:var(--bg)}
 td.flag{outline:2px solid #f2a100;outline-offset:-2px}
 td.l{text-align:left}td.e{color:var(--mut)}
 details summary{cursor:pointer;color:var(--mut)}
+details.sec{margin:6px 0 0;border-bottom:1px solid var(--line)}
+details.sec>summary{list-style:none;display:flex;align-items:center;gap:12px;font-size:22px;font-weight:400;color:var(--ink);padding:10px 0;user-select:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:'+';display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid var(--line);border-radius:6px;font-size:20px;line-height:1;color:var(--mut);flex:none}
+details.sec[open]>summary::before{content:'\2212'}
+details.sec[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+details.sec>summary:hover::before{border-color:var(--ink);color:var(--ink)}
+.chipw{display:inline-flex;align-items:center;margin:2px 6px 2px 0}
+.chipw .chip{margin:0 0 0 2px}
+button.cplay{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:5px;font-size:9px;line-height:1;padding:3px 5px;cursor:pointer}
+button.cplay:hover{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 10px;font-size:13px;color:var(--mut);margin-right:6px}
 .rootsel button{border:1px solid var(--line);background:transparent;color:var(--ink);padding:3px 8px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}
 .rootsel button[aria-pressed=true]{background:var(--acc);color:var(--bg)}
@@ -2023,7 +2034,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  if(!ch){const b=el_('div',{class:'card alg'});b.innerHTML=nv?'<b>Este set SÍ está en el libro (p. '+(nv.p||'?')+': «'+nv.t+'»), pero todavía no cargué sus datos.</b> Lo que sigue lo calcula el algoritmo (con las funciones de tu otra página) y por eso va en violeta; no significa que falte en el libro.':'<b>Este set no figura en el índice del libro.</b> Todo lo que sigue lo calcula el algoritmo (con las funciones de tu otra página) y por eso va en violeta.';m.appendChild(b)}
  if(ch&&ch.qa.length){const q=el_('div',{class:'qa'});q.appendChild(el_('b',null,'Para revisar ('+ch.qa.length+')'));const u=el_('ul');ch.qa.forEach(f=>u.appendChild(el_('li',null,qaText(ch,f).replace(/^[^:,]+(\([^)]*\))?[:,] ?/,''))));q.appendChild(u);m.appendChild(q)}
  /* datos */
- m.appendChild(h2('Datos del set'));
+ const secGroup=el_('div',{id:'secGroup'});const secStart=h2('Datos del set');m.appendChild(secStart);
  const rootTxt=base.labels?base.labels.join(' '):base.pcs.map(p=>SK.spellDegree(p,new Set(base.pcs))).join(' ');
  const bf=el_('div',{class:'card'});const rows=[['Código Forte-Solomon',zlab(code)+(/B$/.test(code)?'B':'')],['Nombre',e.name],['Híbridos (tríada / bajo en C)',hybTxt(code)||(n===4?'ninguno: no es tríada + bajo':'solo aplica a sets de 4 notas')],['Notas (clases de altura)',e['pitch-classes'].join(' ')],['Forma normal',an.normal_form.join(' ')],['Forma prima',an.prime_form.join(' ')],['Vector de intervalos','<'+an.ic_vector.join('')+'>'],['Complemento',e['complement-forte-code']||'—'],['Mate Z',an.z_mate||'—'],['Fórmula base ("I")',rootTxt+(base.origin==='libro'?'  — la del capítulo del libro':'  — A-form de tu página (raíz sin confirmar)')]];
  const dt=el_('table');rows.forEach(r=>{const tr=el_('tr');tr.appendChild(el_('th',null,r[0]));const td=el_('td',null,r[1]);td.className='l';tr.appendChild(td);if(r[0].startsWith('Fórmula')&&base.origin!=='libro'){tr.classList.add('alg')}dt.appendChild(tr)});bf.appendChild(dt);m.appendChild(bf);
@@ -2055,23 +2066,33 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  const chips=(box,o,isSup)=>{Object.keys(o).map(Number).sort((a,b)=>a-b).forEach(mm=>{const row=el_('div',{style:'margin:4px 0'});row.appendChild(el_('span',{class:'pill'},mm+' notas'));
    Object.keys(o[mm]).sort(cmpCode).forEach(k=>{const kk=nz(k);let cls='chip alg',tt='calculado por el algoritmo; sin dato del libro cargado';
     if(isSup&&hasBookSup){if(kk in bookSup){const bv=bookSup[kk];if(bv===null||bv===o[mm][k]){cls='chip';tt='coincide con el libro'}else{cls='chip o';tt='el libro dice '+bv}}}
-    const a=el_('a',{class:cls,href:'#'+k,title:tt+' · '+shortName(ENT[k])});a.textContent=zlab(k)+': '+o[mm][k];row.appendChild(a)});box.appendChild(row)})};
+    const nm=setName(k);const w=el_('span',{class:'chipw'});const pb2=el_('button',{class:'cplay',type:'button',title:'Escuchar '+zlab(k)},'\u25B6');pb2.onclick=ev=>{ev.preventDefault();ev.stopPropagation();playClass(k,mm,isSup)};
+    const a=el_('a',{class:cls,href:location.href.split('#')[0]+'#'+k,target:'_blank',rel:'noopener',title:tt+(nm?' · '+nm.full:'')});a.textContent=zlab(k)+': '+o[mm][k]+(nm?' · '+nm.short:'');w.appendChild(pb2);w.appendChild(a);row.appendChild(w)});box.appendChild(row)})};
+ const setName=k=>{const nv=BOOK.nav.find(x=>x.f===k);const clean=t=>(t||'').replace(/\s+/g,' ').replace(/^[\s\/]+|[\s\/]+$/g,'').trim(),isF=t=>!t||/^[\dbB#\s\/,.()-]+$/.test(t);let full=clean(nv&&nv.t);if(isF(full))full=clean(shortName(ENT[k]));return isF(full)?null:{full,short:full.split(' / ')[0].trim()}};
+ const instCache={};
+ const playClass=(k,mm,isSup)=>{const key=k+'|'+mm;let P=instCache[key];if(!P){const bp=base.pcs;
+   if(!isSup)P=SK.combinations(bp,mm).find(c=>SK.analyze(SK.CHORDS_DATA,c).forte_code===k);
+   else{const comp=[...Array(12).keys()].filter(p=>!bp.includes(p));const c=SK.combinations(comp,mm-n).find(x=>SK.analyze(SK.CHORDS_DATA,bp.concat(x)).forte_code===k);P=c&&bp.concat(c)}
+   if(!P)P=ENT[k]['pitch-classes'];instCache[key]=P}
+  const sp=[...P].sort((a,b)=>a-b);sp.forEach((p,i)=>pluck(48+p,i*0.12,0.8));sp.forEach(p=>pluck(48+p,sp.length*0.12+0.2,0.7))};
  m.appendChild(h2('Supersets'));m.appendChild(note('Clases que contienen al set (agregándole notas del resto del cromatismo). El número es cuántas veces aparece: de cuántas formas distintas de agregar notas sale esa clase (B fundida con su espejo, como en el libro).'+(hasBookSup?' Sin marca = coincide con la tabla del libro.':'')));
  const sb=el_('div',{class:'card'});chips(sb,oc.sup,true);m.appendChild(sb);
  if(hasBookSup){const calcSet=new Set();Object.values(oc.sup).forEach(o=>Object.keys(o).forEach(k=>calcSet.add(nz(k))));const miss=Object.keys(bookSup).filter(k=>!calcSet.has(k));if(miss.length)m.appendChild(note('En el libro y no en el cálculo: '+miss.join(', ')))}
  m.appendChild(h2('Subsets'));m.appendChild(note('Clases contenidas en el set (quitándole notas), de 3 notas en adelante. El libro no trae esta tabla: todo es del algoritmo.'));
  const sbb=el_('div',{class:'card'});if(Object.keys(oc.sub).length)chips(sbb,oc.sub,false);else sbb.appendChild(el_('span',{class:'note'},'Un set de '+n+' notas no tiene subsets de 3 o más notas distintos de sí mismo.'));m.appendChild(sbb);
+ {const kids=[...m.childNodes];let cur=null;for(let i=kids.indexOf(secStart);i>=0&&i<kids.length;i++){const kd=kids[i];
+   if(kd.tagName==='H2'){cur=el_('details',{class:'sec'});cur.appendChild(el_('summary',null,kd.textContent));secGroup.appendChild(cur);m.removeChild(kd)}else if(cur)cur.appendChild(kd)}}
  /* diapasón */
  /* criterios */
  {const d=el_('details',{class:'card',style:'margin:10px 0 16px'});d.appendChild(el_('summary',null,'Criterios de digitación y arpegio extraídos de tu libro (cómo decide el algoritmo)'));
   const mkl=(t,rs)=>{d.appendChild(el_('h4',{style:'margin:12px 0 4px'},t));const u=el_('ul',{style:'margin:0;padding-left:20px'});rs.forEach(r=>{const li=el_('li',{style:'margin:3px 0'});li.innerHTML='<b>'+r.txt+'</b> <span class="note">'+r.ev+'</span>';u.appendChild(li)});d.appendChild(u)};
   d.appendChild(el_('p',{class:'note'},'Fuente: '+CRIT.fuente+'. Se midió contra todas las digitaciones posibles de cada set con tónica C. Archivo: criterios_digitaciones.json.'));
-  mkl('Acordes',CRIT.acordes.reglas);mkl('Arpegios',CRIT.arpegios.reglas);m.appendChild(d)}
+  mkl('Acordes',CRIT.acordes.reglas);mkl('Arpegios',CRIT.arpegios.reglas);secGroup.appendChild(d)}
  m.appendChild(h2('Diapasón: mapa, acordes y arpegios'));
  let T=0;const rs=el_('div',{class:'rootsel'});rs.appendChild(el_('span',{class:'note'},'Tónica (1): '));const mapBox=el_('div'),chBox=el_('div'),arBox=el_('div');
  const bts=N.map((nm,i)=>{const b=el_('button',{'aria-pressed':i===0},nm);b.onclick=()=>{T=i;bts.forEach((x,j)=>x.setAttribute('aria-pressed',j===i));draw()};rs.appendChild(b);return b});m.appendChild(rs);
  const lg2=el_('div',{class:'legend'});Object.values(roles).sort((a,b)=>a.i-b.i).forEach(r=>{const s=el_('span');s.innerHTML='<i style="background:'+RC[r.i]+'"></i>'+r.label;lg2.appendChild(s)});m.appendChild(lg2);
- m.appendChild(mapBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Acordes'));m.appendChild(chBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Arpegios'));m.appendChild(arBox);
+ m.appendChild(mapBox);m.appendChild(secGroup);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Acordes'));m.appendChild(chBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Arpegios'));m.appendChild(arBox);
  /* libro: acordes y arpegios por tónica */
  const bookCh={},bookAr={};let bcTot=0,bcHit=0,baTot=0,baHit=0;const allV={};
  if(ch){ch.open.forEach(o=>{const pcs=o.notes.map(x=>(TUN[x[0]]+x[1])%12),t=o.t!==undefined?o.t:fitBase(base,pcs);if(t!==null)(bookCh[t]=bookCh[t]||[]).push(o.notes)});
@@ -2087,7 +2108,11 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   if(n>6)info.textContent='Con '+n+' notas no entran en 6 cuerdas: no se calculan acordes completos (solo mapa y arpegios).';
   else info.textContent=V.length+' digitaciones posibles; '+CR.length+' cumplen tus criterios (sin cuerdas al aire, salto máx. 13, extensión ≤29, a lo sumo una cuerda salteada y en ese caso abertura ≤3 trastes)'+(ch?'; '+bk.length+' son del libro en esta tónica ('+bk.filter(x=>csig.has(sig(x))).length+' cumplen el criterio).':'.');
   const items=[];bk.forEach(x=>items.push({notes:x,k:'book'}));CR.forEach(v=>{if(!bsig.has(sig(v)))items.push({notes:v,k:'alg'})});
-  const mf=x=>Math.min(...x.notes.map(q=>q[1]).filter(f=>f>0),99);items.sort((a,b)=>mf(a)-mf(b));
+  /* misma forma una octava más arriba (todos los trastes +12): se elimina la de arriba */
+  {const bySig=new Map();items.forEach(it=>bySig.set(sig(it.notes),it));const drop=new Set();
+   items.forEach(it=>{if(it.notes.some(q=>q[1]<13))return;const lo=bySig.get(sig(it.notes.map(q=>[q[0],q[1]-12])));if(lo&&lo!==it){drop.add(it);if(it.k==='book')lo.k='book'}});
+   if(drop.size){const keep=items.filter(it=>!drop.has(it));items.length=0;keep.forEach(x=>items.push(x))}}
+  const mf=x=>Math.min(...x.notes.map(q=>q[1]).filter(f=>f>0),99),mxf=x=>Math.max(...x.notes.map(q=>q[1]),0);const posCmp=(a,b)=>mf(a)-mf(b)||mxf(a)-mxf(b);items.sort(posCmp);
   const mk=it=>{const nm=it.notes.map(q=>N[(TUN[q[0]]+q[1])%12]).join('·');const c=el_('div',{class:'card chord'+(it.k==='book'?'':' alg')});const d=chordSVG(it.notes,nm);c.appendChild(d.svg);
    if(it.k==='alg')c.appendChild(el_('span',{class:'tag'},'algoritmo'));if(it.k==='alg2')c.appendChild(el_('span',{class:'tag'},'algoritmo · fuera de tus criterios'));c.addEventListener('click',()=>playChord(it.notes,d.dots));{const L=labOf(it.notes);if(L.t)c.appendChild(el_('span',{class:'lbl',title:'Misma letra = mismo acorde y mismo orden de notas en todos los sets de cuerdas'},L.t))}const tb=el_('button',{class:'tbtn',title:'Transponer el mismo acorde a otros sets de cuerdas'},'T');tb.addEventListener('click',e=>{e.stopPropagation();tPop(it.notes)});c.appendChild(tb);return c};
   /* secciones por set de cuerdas (numeración 1 = cuerda más aguda); cuerdas contiguas, con o sin cuerdas al aire; el resto va a "abiertos y otros" */
@@ -2095,8 +2120,8 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
    if(contig&&ss.length>=3){const key=ss.length+'|'+ss[0];(secs[key]=secs[key]||{ss:ss,items:[]}).items.push(it)}else other.push(it)});
   {const first=Object.values(secs).sort((x,y)=>x.ss.length-y.ss.length||x.ss[0]-y.ss[0])[0];LBLMAP=buildLabels(first?first.items.map(i=>i.notes):items.map(i=>i.notes),items.map(i=>i.notes).concat(V))}
   const addSec=(title,list)=>{const w=el_('div',{style:'margin:14px 0 6px'});w.appendChild(el_('h4',{style:'margin:14px 0 8px;font-weight:600'},title+' ('+list.length+')'));const g=el_('div',{class:'grid2'});w.appendChild(g);chBox.appendChild(w);paged(w,g,list,it=>g.appendChild(mk(it)))};
-  Object.values(secs).sort((x,y)=>x.ss.length-y.ss.length||x.ss[0]-y.ss[0]).forEach(S=>{S.items.sort((p,q)=>labOf(p.notes).rank-labOf(q.notes).rank||mf(p)-mf(q));addSec('Cuerdas '+S.ss.join('-'),S.items)});
-  other.sort((p,q)=>labOf(p.notes).rank-labOf(q.notes).rank||mf(p)-mf(q));if(other.length)addSec('Acordes abiertos y otros (cuerdas salteadas u otro registro de cuerdas)',other);
+  Object.values(secs).sort((x,y)=>x.ss.length-y.ss.length||x.ss[0]-y.ss[0]).forEach(S=>{S.items.sort(posCmp);addSec('Cuerdas '+S.ss.join('-'),S.items)});
+  other.sort(posCmp);if(other.length)addSec('Acordes abiertos y otros (cuerdas salteadas u otro registro de cuerdas)',other);
   if(!items.length)chBox.appendChild(el_('p',{class:'note'},'Sin acordes en esta tónica.'));
   const rest=V.filter(v=>!bsig.has(sig(v))&&!csig.has(sig(v))).map(v=>({notes:v,k:'alg2'}));rest.sort((a,b)=>mf(a)-mf(b));
   if(rest.length){const d=el_('details',{style:'margin:10px 0'});d.appendChild(el_('summary',null,'Ver las otras '+rest.length+' digitaciones posibles (no cumplen tus criterios)'));const g2=el_('div',{class:'grid2'});d.appendChild(g2);let loaded=false;d.addEventListener('toggle',()=>{if(d.open&&!loaded){loaded=true;paged(d,g2,rest,it=>g2.appendChild(mk(it)))}});chBox.appendChild(d)}
