@@ -2186,7 +2186,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
     svg.appendChild(el('path',{d:'M2 '+y2+' L '+xe+' '+y2,fill:'none',stroke:'#2fb344','stroke-width':3}));
     svg.appendChild(el('polyline',{points:(xe-7)+','+(y2-6)+' '+xe+','+y2+' '+(xe-7)+','+(y2+6),fill:'none',stroke:'#2fb344','stroke-width':2.5}))}
    svg.appendChild(el('text',{x:x0+2.5*SS,y:top+n*RR+20,'text-anchor':'middle','font-size':14,fill:'var(--ink)'},nm));
-   c.appendChild(svg);c.addEventListener('click',()=>playChord(it.notes,dots));return c};
+   c.appendChild(svg);const tb=el_('button',{class:'tbtn',style:'position:static;display:block;margin:0 auto 2px',title:'Transponer el mismo acorde a otros sets de cuerdas'},'T');tb.addEventListener('click',e=>{e.stopPropagation();tPop(it.notes)});c.appendChild(tb);c.addEventListener('click',()=>playChord(it.notes,dots));return c};
   const addSec=(title,list,canRef)=>{const w=el_('div',{style:'margin:14px 0 6px'}),hd=el_('div',{style:'display:flex;align-items:center;gap:10px;margin:14px 0 8px'});hd.appendChild(el_('h4',{style:'margin:0;font-weight:600'},title+' ('+list.length+')'));
    const g=el_('div',{class:'grid2'});let refOn=false,more=null;
    const build=()=>{g.innerHTML='';if(more)more.remove();const K=6;
