@@ -51,6 +51,7 @@ nav#nav a,nav#nav span.u{display:flex;justify-content:space-between;gap:8px;padd
 nav#nav a{font-weight:600}nav#nav a:hover,nav#nav a.cur{background:var(--acc);color:var(--bg)}
 nav#nav span.u{color:var(--mut)}nav#nav em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}
 nav#nav a:hover em,nav#nav a.cur em{color:var(--bg)}
+span.dg{cursor:pointer;border-bottom:1px dotted var(--mut);border-radius:3px;padding:0 2px}span.dg:hover{background:var(--acc);color:var(--bg)}span.dg.on{background:var(--acc);color:var(--bg)}
 nav#nav a.inb{background:color-mix(in srgb,var(--acc) 16%,transparent);box-shadow:inset 3px 0 0 var(--acc)}nav#nav a.inb em{color:var(--acc)}nav#nav a.inb:hover,nav#nav a.inb.cur{background:var(--acc);color:var(--bg)}nav#nav a.inb:hover em,nav#nav a.inb.cur em{color:var(--bg)}
 .qa{border:1px solid #f2a100;border-radius:10px;padding:10px 14px;margin:14px 0;background:color-mix(in srgb,#f2a100 10%,var(--card))}
 .qa ul{margin:6px 0 0 18px;padding:0}
@@ -1728,7 +1729,7 @@ function tblT(g,o={}){const flagCols=o.flagCols||{};let G=g.map(r=>r.slice());
  const w=el_('div',{class:'card scroll'});w.appendChild(t);return w}
 
 function tblN(tb,o={}){const t=el_('table');const rows={};tb.cells.forEach(c=>(rows[c.r]=rows[c.r]||[]).push(c));
- for(let r=0;r<tb.nr;r++){const tr=el_('tr');(rows[r]||[]).sort((a,b)=>a.c-b.c).forEach(c=>{const td=el_('td',null,c.t||'');
+ for(let r=0;r<tb.nr;r++){const tr=el_('tr');(rows[r]||[]).sort((a,b)=>a.c-b.c).forEach(c=>{const td=el_('td',null,c.t||'');if(o.deg&&r>=(o.head?o.head.r:0)+(o.degSkip||0)&&c.t&&DEG_ONLY.test(c.t)&&/[IVX]/.test(c.t)&&!(r<(o.head?o.head.r:0)))degCell(td,c.t);
   if(c.rs>1)td.setAttribute('rowspan',c.rs);if(c.cs>1)td.setAttribute('colspan',c.cs);
   if(!c.t)td.className='e';const fl=o.flag&&o.flag(c,tb);if(fl){td.className+=' flag';td.title=fl}
   if(o.head&&(r<o.head.r||c.c<o.head.c)){td.style.fontWeight='600'}tr.appendChild(td)});t.appendChild(tr)}
@@ -2017,8 +2018,12 @@ function arpsRule(P){const S=new Set(P),n=P.length,out=[],seen=new Set();let cap
 const sig=notes=>notes.map(n=>n[0]+':'+n[1]).sort().join('|');
 const ordGrade=['I','IIb','II','IIIb','III','IV','IV#','V','VIb','VI','VIIb','VII'];
 function algRow(tr){tr.classList.add('alg');return tr}
+let DEGPLAY=null;const DEG_RX=/(?<![A-Za-z])(VII|VI|IV|V|III|II|I)([b#]?)(?![A-Za-z])/g,DEG_ONLY=/^[IVX#b()\s\/\-\u2013]+$/;
+function degCell(td,txt){td.textContent='';let last=0;const R=SK.ROMAN_DEGREES;for(const mm of String(txt).matchAll(DEG_RX)){const n=R.indexOf(mm[0]);if(mm.index>last)td.appendChild(document.createTextNode(txt.slice(last,mm.index)));
+  if(n<0||!DEGPLAY){td.appendChild(document.createTextNode(mm[0]))}else{const sp=el_('span',{class:'dg',title:'Escuchar este grado: el set sobre el bajo C'},mm[0]);sp.onclick=ev=>{ev.stopPropagation();sp.classList.add('on');setTimeout(()=>sp.classList.remove('on'),1600);DEGPLAY(n)};td.appendChild(sp)}last=mm.index+mm[0].length}
+ if(last<txt.length)td.appendChild(document.createTextNode(txt.slice(last)))}
 function addTbl(m,head,rows,opts={}){const t=el_('table');const hr=el_('tr');head.forEach(x=>hr.appendChild(el_('th',null,x)));t.appendChild(hr);
- rows.forEach(r=>{const tr=el_('tr');r.cells.forEach((x,i)=>{const td=el_('td',null,String(x));if(opts.left&&opts.left.includes(i))td.className='l';tr.appendChild(td)});
+ rows.forEach(r=>{const tr=el_('tr');r.cells.forEach((x,i)=>{const td=el_('td',null,String(x));if(opts.left&&opts.left.includes(i))td.className='l';if(opts.deg&&opts.deg.includes(i))degCell(td,String(x));tr.appendChild(td)});
   if(r.kind==='alg')tr.classList.add('alg');if(r.kind==='flag'){tr.lastChild.classList.add('flag')}if(r.title)tr.title=r.title;t.appendChild(tr)});
  const w=el_('div',{class:'card scroll'});w.appendChild(t);m.appendChild(w)}
 function bookSetOf(ov,n=3){const map={};if(!ov)return map;ov.cells.filter(c=>c.c===0).forEach(lab=>{const row=ov.cells.filter(c=>c.r===lab.r&&c.c>0).sort((a,b)=>a.c-b.c);const k=row.findIndex(c=>/^\d{1,2}-[zZ]?\d+B?$/.test(c.t.trim()));
@@ -2190,6 +2195,97 @@ function ivRender(box,info){
   const pb=el_('button',{class:'play',style:'font-size:12px;padding:2px 10px'},'▶');h.appendChild(pb);box.appendChild(h);
   const r=ivSVG(dy,row.name+' fila '+row.row+': '+dy.length+' dyads numerados');box.appendChild(r.svg);pb.onclick=()=>dsPlay(dy,r.refs)});
  if(!shown)box.appendChild(el_('p',{class:'note'},'Con esta tónica no entra ninguna fila en el diapasón.'))}
+/* ===== Posiciones (vertical / horizontal con dedos) y mapa de escalas de acordes por cuartas ===== */
+const PS_MAXF=22,PS_ROM=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI','XXII','XXIII','XXIV'];
+function psPitches(P){const S=new Set(P),out=[];for(let m=TUN[0];m<=TUN[5]+PS_MAXF;m++)if(S.has(m%12))out.push(m);return out}
+/* VERTICAL: m notas consecutivas del set por cuerda; la cuerda siguiente sigue con la nota siguiente */
+function psVertical(P,m,f0){const pit=psPitches(P);let i=pit.indexOf(TUN[0]+f0);if(i<0)return null;const strs=[];
+ for(let s=0;s<6;s++){const g=[];for(let k=0;k<m;k++){const p=pit[i++];if(p===undefined)return null;const f=p-TUN[s];if(f<0||f>PS_MAXF)return null;g.push(f)}strs.push(g)}return strs}
+function psVerticalAll(P,m){const S=new Set(P),out=[];for(let f=1;f<=12;f++){if(!S.has((TUN[0]+f)%12))continue;const st=psVertical(P,m,f);if(st){const fr=st.flat();out.push({f0:f,strs:st,lo:Math.min(...fr),hi:Math.max(...fr)})}}return out}
+function psPickM(P,maxWin){for(let m=4;m>=2;m--){const all=psVerticalAll(P,m);if(all.length&&all.every(x=>x.hi-x.lo<=maxWin)&&all.length>=Math.ceil(P.length*0.6))return {m,pos:all}}return null}
+/* DEDOS: ancla p = traste del índice; dedo = traste-p+1; el índice puede estirar 1 traste atrás y el meñique 1 adelante */
+function psFingers(groups){ // groups: array de arrays de trastes (por cuerda, grave→aguda)
+ const A=[];for(let p=1;p<=PS_MAXF-1;p++)A.push(p);
+ const cost=(g,p)=>{let c=0;const used=new Map();const fg=[];for(const f of g){let fi,cc=0;if(f===0){fi=0}else if(f>=p&&f<=p+3){fi=f-p+1}else if(f===p-1){fi=1;cc=1.5}else if(f===p+4){fi=4;cc=1.5}else{fi=Math.min(4,Math.max(1,f-p+1));cc=40}
+   if(fi>0){if(used.has(fi)&&used.get(fi)!==f)cc+=40;used.set(fi,f)}c+=cc;fg.push(fi)}return {c,fg}};
+ const n=groups.length,D=[],B=[];
+ for(let s=0;s<n;s++){D[s]={};B[s]={};for(const p of A){const {c}=cost(groups[s],p);if(s===0){D[s][p]=c;B[s][p]=null}else{let best=1e9,bp=null;for(const q of A){const v=D[s-1][q]+0.7*Math.abs(p-q);if(v<best){best=v;bp=q}}D[s][p]=best+c;B[s][p]=bp}}}
+ let bp=A[0],bv=1e9;for(const p of A)if(D[n-1][p]<bv){bv=D[n-1][p];bp=p}
+ const anch=[];for(let s=n-1;s>=0;s--){anch[s]=bp;bp=B[s][bp]}
+ return {fing:groups.map((g,s)=>cost(g,anch[s]).fg),anch,bad:bv>=40}}
+/* HORIZONTAL: cada cuerda toma un tramo de tonos enteros (máx. 4 notas, ≤6 trastes); el 4º se alcanza con slide del 3º */
+function psHorizontal(P,f0){const pit=psPitches(P);let i=pit.indexOf(TUN[0]+f0);if(i<0)return null;const strs=[],slide=[];
+ for(let s=0;s<6;s++){const g=[];let first=pit[i];if(first===undefined)return null;g.push(first-TUN[s]);let k=i+1;
+  while(k<pit.length&&g.length<4){const prev=pit[k-1],cur=pit[k];const f=cur-TUN[s];if(g.length>=2&&cur-prev!==2)break;if(f-g[0]>6)break;g.push(f);k++}
+  if(g.length<2)return null;i=k;for(const f of g)if(f<0||f>PS_MAXF)return null;strs.push(g);slide.push(g.length===4)}
+ return {strs,slide}}
+function psHorizAll(P){const pit=psPitches(P),S=new Set(P),out=[];
+ for(let f=1;f<=12;f++){const m=TUN[0]+f;if(!S.has(m%12))continue;const ix=pit.indexOf(m);if(ix>0&&pit[ix]-pit[ix-1]===2)continue; // solo inicios de tramo
+  const h=psHorizontal(P,f);if(h){const fr=h.strs.flat();out.push({f0:f,strs:h.strs,slide:h.slide,lo:Math.min(...fr),hi:Math.max(...fr)})}}return out}
+/* ---------- dibujo ---------- */
+function psSVG(strs,fing,o={}){const NS='http://www.w3.org/2000/svg',fr=strs.flat(),lo=Math.min(...fr),hi=Math.max(...fr),f0=Math.max(1,lo-1),f1=Math.max(hi+1,f0+5),n=f1-f0+1,L=30,Rr=10,T=14,SP=22,W=680,cw=Math.min(54,(W-L-Rr)/n),X=f=>L+(f-f0+.5)*cw,H=T+5*SP+30;
+ const e=(t,a,c)=>{const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);if(c!==undefined)x.textContent=c;return x};
+ const svg=e('svg',{viewBox:`0 0 ${W} ${H}`,width:'100%',role:'img','aria-label':o.label||'Posición'}),Y=si=>T+(5-si)*SP;
+ for(let s=0;s<6;s++){svg.appendChild(e('line',{x1:L,x2:L+n*cw,y1:Y(s),y2:Y(s),stroke:'var(--ink)','stroke-width':1}));svg.appendChild(e('text',{x:8,y:Y(s)+4,'font-size':10,fill:'var(--mut)'},String(6-s)))}
+ for(let k=0;k<=n;k++)svg.appendChild(e('line',{x1:L+k*cw,x2:L+k*cw,y1:Y(5),y2:Y(0),stroke:'var(--ink)','stroke-width':k===0&&f0===1?3:1,opacity:k===0&&f0===1?1:.8}));
+ for(let f=f0;f<=f1;f++)svg.appendChild(e('text',{x:X(f),y:Y(0)+20,'text-anchor':'middle','font-size':10,fill:'var(--mut)'},PS_ROM[f-1]||String(f)));
+ const dots=[],refs={};
+ (o.slide||[]).forEach((sl,s)=>{if(sl){const g=strs[s],a=g[g.length-2],b=g[g.length-1];svg.appendChild(e('line',{x1:X(a),x2:X(b),y1:Y(s),y2:Y(s),stroke:'var(--ink)','stroke-width':4,'stroke-linecap':'round'}))}});
+ strs.forEach((g,s)=>g.forEach((f,k)=>{const pc=(TUN[s]+f)%12,cx=f===0?L-12:X(f),fi=fing?fing[s][k]:0;const c=e('circle',{cx,cy:Y(s),r:8.5,fill:f===0?'var(--card)':COL[pc],stroke:f===0?COL[pc]:'var(--card)','stroke-width':f===0?2:1.5});svg.appendChild(c);dots.push({s,k,f,c});
+  if(f>0&&fi)svg.appendChild(e('text',{x:cx,y:Y(s)+3.6,'text-anchor':'middle','font-size':10.5,'font-weight':700,fill:'#fff'},String(fi)))}));
+ return {svg,dots}}
+function psTab(seq,slides){const NS='http://www.w3.org/2000/svg',W=680,Lx=24,step=Math.min(34,(W-Lx-14)/seq.length),H=92;
+ const e=(t,a,c)=>{const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);if(c!==undefined)x.textContent=c;return x};
+ const svg=e('svg',{viewBox:`0 0 ${W} ${H}`,width:'100%',role:'img','aria-label':'TAB'});
+ for(let s=0;s<6;s++)svg.appendChild(e('line',{x1:Lx,x2:W-6,y1:10+s*13,y2:10+s*13,stroke:'var(--ink)','stroke-width':.8,opacity:.7}));
+ 'TAB'.split('').forEach((c,i)=>svg.appendChild(e('text',{x:4,y:32+i*14,'font-size':11,'font-weight':700,fill:'var(--ink)'},c)));
+ const els=[];seq.forEach(([si,f],i)=>{const x=Lx+12+i*step,y=10+(5-si)*13;svg.appendChild(e('rect',{x:x-8,y:y-7,width:16,height:14,fill:'var(--card)'}));const t=e('text',{x,y:y+4,'text-anchor':'middle','font-size':11,fill:'var(--ink)'},String(f));svg.appendChild(t);els.push(t);
+  if(slides&&slides.has(i)){svg.appendChild(e('line',{x1:x+8,x2:x+step-8,y1:y+5,y2:y-5,stroke:'var(--ink)','stroke-width':1.2}))}});
+ return {svg,els}}
+function psPlay(seq,dots,gap=0.17){seq.forEach(([si,f],k)=>{pluck(midi(si,f),k*gap,0.85);const d=dots[k];if(d)setTimeout(()=>{d.setAttribute('r',12);d.setAttribute('stroke','var(--ink)');d.setAttribute('stroke-width',3);setTimeout(()=>{d.setAttribute('r',8.5);d.setAttribute('stroke','var(--card)');d.setAttribute('stroke-width',1.5)},gap*900)},k*gap*1000)})}
+function psBlock(box,title,pos,horiz){const strs=pos.strs;const sl=horiz?pos.slide:null,g=psFingers(strs.map((gr,s)=>horiz&&sl[s]&&gr.length===4?gr.slice(0,3):gr));let fing=g.fing.map(fs=>fs.slice());
+ if(horiz)strs.forEach((gr,s)=>{if(sl[s]&&gr.length===4)fing[s][3]=fing[s][2]});
+ const h=el_('div',{style:'display:flex;align-items:center;gap:10px;margin:16px 0 2px'});h.appendChild(el_('span',{class:'note',style:'margin:0'},title+' · trastes '+pos.lo+'–'+pos.hi+(g.bad?' · ⚠ estiramiento grande':'')));
+ const pb=el_('button',{class:'play',style:'font-size:12px;padding:2px 10px'},'▶');h.appendChild(pb);box.appendChild(h);
+ const r=psSVG(strs,fing,{slide:sl,label:title});box.appendChild(r.svg);
+ // orden de ejecución: vertical = descendente (de la cuerda 1 a la 6, cada cuerda de agudo a grave); horizontal = ascendente
+ const seq=[],idx=[];
+ if(horiz){strs.forEach((gr,s)=>gr.forEach((f,k)=>{seq.push([s,f]);idx.push(r.dots.findIndex(d=>d.s===s&&d.k===k))}))}
+ else{for(let s=5;s>=0;s--)for(let k=strs[s].length-1;k>=0;k--){seq.push([s,strs[s][k]]);idx.push(r.dots.findIndex(d=>d.s===s&&d.k===k))}}
+ const sset=new Set();if(horiz){let c=0;strs.forEach((gr,s)=>{if(sl[s])sset.add(c+gr.length-2);c+=gr.length})}
+ const tb=psTab(seq,sset);box.appendChild(tb.svg);pb.onclick=()=>psPlay(seq,idx.map(i=>r.dots[i].c))}
+function psRender(box,P){box.innerHTML='';
+ const pk=psPickM(P,6)||psPickM(P,7);
+ if(!pk){box.appendChild(el_('p',{class:'note'},'Con este set no se arma una posición cómoda (ventana de 6–7 trastes con el mismo número de notas por cuerda).'));}
+ else{box.appendChild(el_('h3',{style:'font-weight:400;margin:6px 0 2px'},'Vertical · '+pk.m+' notas por cuerda'));
+  box.appendChild(el_('p',{class:'note'},'Del libro (pp. 822–824, set 7-35): '+pk.m+' notas consecutivas del set por cuerda; la cuerda siguiente sigue con la nota que viene. Hay una posición por cada nota del set sobre la cuerda 6. Se toca de arriba hacia abajo (de la cuerda 1 a la 6), como en el libro. Número en el punto = dedo (1 índice … 4 meñique); el índice puede estirar un traste hacia atrás y el meñique uno hacia adelante. Los dedos los calcula el algoritmo para que la mano cambie lo menos posible entre cuerdas; no son del libro.'));
+  pk.pos.forEach((p,i)=>psBlock(box,'Posición '+(i+1)+' (empieza en traste '+p.f0+')',p,false))}
+ const hz=psHorizAll(P);
+ box.appendChild(el_('h3',{style:'font-weight:400;margin:26px 0 2px'},'Horizontal · tramos de tonos enteros'));
+ if(!hz.length){box.appendChild(el_('p',{class:'note'},'Con este set no se arma un recorrido horizontal (cada cuerda necesita un tramo de al menos 2 notas dentro de 6 trastes).'))}
+ else{box.appendChild(el_('p',{class:'note'},'Del libro (p. 824, set 7-35): se sube por el diapasón y cada cuerda toma un tramo de tonos enteros (máximo 4 notas, hasta 6 trastes); el cambio de cuerda cae en el semitono. En los tramos de 4 notas la última se alcanza con slide (barra) con el mismo dedo de la tercera. Empieza en cada inicio de tramo, por eso hay pocos recorridos (en el diatónico, 2). Se toca de grave a agudo.'));
+  hz.forEach((p,i)=>psBlock(box,'Recorrido '+(i+1)+' (empieza en traste '+p.f0+')',p,true))}}
+/* ---------- mapa de escalas de acordes por cuartas (p. 827) ---------- */
+function q4Info(P){if(P.length!==7)return null;const S=[...P].sort((a,b)=>a-b);const d=S.map((x,i)=>(S[(i+3)%7]-x+12)%12);return d.every(x=>x>=4&&x<=6)?{S,d}:null}
+function q4Stacks(P){const inf=q4Info(P);if(!inf)return null;const {S}=inf,pit=psPitches(P),out=[];
+ for(let f=1;f<=13;f++){const pc=(TUN[0]+f)%12,i0=S.indexOf(pc);if(i0<0)continue;const frets=[f];let idx=i0,ok=true;
+  for(let k=1;k<6;k++){const a=S[idx%7],b=S[(idx+3)%7],d=(b-a+12)%12,iv=TUN[k]-TUN[k-1];const fk=frets[k-1]+d-iv;if(fk<0||fk>PS_MAXF){ok=false;break}frets.push(fk);idx=(idx+3)%7}
+  if(ok&&Math.max(...frets)-Math.min(...frets)<=4)out.push({f0:f,frets})}return out.length?out:null}
+function q4Render(box,P){box.innerHTML='';const st=q4Stacks(P);if(!st){box.appendChild(el_('p',{class:'note'},'Sin pilas de cuartas para este set.'));return}
+ box.appendChild(el_('p',{class:'note'},'Del libro (p. 827, set 7-35): cada pila es una cadena de cuartas del set (de una nota a la que está tres grados arriba) a lo largo de las 6 cuerdas; hay una por cada nota del set sobre la cuerda 6. Un segmento vertical es una cuarta entre cuerdas vecinas en el mismo traste; una diagonal es la misma cuarta con un traste de corrimiento (en el diatónico, la cuarta aumentada fa–si y el paso entre las cuerdas 3 y 2; en menores aparece también la cuarta disminuida). Números a la izquierda = cuerdas; romanos = trastes.'));
+ const NS='http://www.w3.org/2000/svg',all=st.flatMap(s=>s.frets),hi=Math.max(...all),f1=Math.max(hi+1,12),W=680,L=30,Rr=10,T=14,SP=22,cw=Math.min(40,(W-L-Rr)/f1),X=f=>L+(f-.5)*cw,H=T+5*SP+30;
+ const e=(t,a,c)=>{const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);if(c!==undefined)x.textContent=c;return x};
+ const svg=e('svg',{viewBox:`0 0 ${W} ${H}`,width:'100%',role:'img','aria-label':'Mapa de escalas de acordes por cuartas'}),Y=si=>T+(5-si)*SP;
+ for(let s=0;s<6;s++){svg.appendChild(e('line',{x1:L,x2:L+f1*cw,y1:Y(s),y2:Y(s),stroke:'var(--ink)','stroke-width':1}));svg.appendChild(e('text',{x:8,y:Y(s)+4,'font-size':10,fill:'var(--mut)'},String(6-s)))}
+ for(let k=0;k<=f1;k++)svg.appendChild(e('line',{x1:L+k*cw,x2:L+k*cw,y1:Y(5),y2:Y(0),stroke:'var(--ink)','stroke-width':k===0?3:1,opacity:k===0?1:.8}));
+ for(let f=1;f<=f1;f++)svg.appendChild(e('text',{x:X(f),y:Y(0)+20,'text-anchor':'middle','font-size':f>=10?9:10,fill:'var(--mut)'},PS_ROM[f-1]||String(f)));
+ const dots=[];
+ st.forEach(s=>{for(let k=1;k<6;k++)svg.appendChild(e('line',{x1:X(s.frets[k-1]),y1:Y(k-1),x2:X(s.frets[k]),y2:Y(k),stroke:'var(--ink)','stroke-width':4,'stroke-linecap':'round'}))});
+ st.forEach((s,si)=>{s.dots=s.frets.map((f,k)=>{const c=e('circle',{cx:X(f),cy:Y(k),r:8,fill:'var(--ink)',stroke:'var(--card)','stroke-width':1.5});svg.appendChild(c);return c})});
+ box.appendChild(svg);
+ const pb=el_('button',{class:'play',style:'margin-top:8px'},'▶ Escuchar las pilas (de grave a agudo)');box.appendChild(pb);
+ pb.onclick=()=>{let t=0;st.forEach(s=>{s.frets.forEach((f,k)=>{pluck(midi(k,f),t+k*0.12,0.85);const d=s.dots[k];setTimeout(()=>{d.setAttribute('fill','#c0392b');d.setAttribute('r',11);setTimeout(()=>{d.setAttribute('fill','var(--ink)');d.setAttribute('r',8)},330)},(t+k*0.12)*1000)});t+=1.1})}}
+
 function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=baseFor(code),n=e['pitch-classes'].length;setRolesFrom(base);
  const nv=BOOK.nav.find(x=>x.f===code);const title=nv?nv.t.split(' / ')[0]:fullName(code);
  m.appendChild(el_('h1',null,title));
@@ -2206,6 +2302,8 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  const bf=el_('div',{class:'card'});const rows=[['Código Forte-Solomon',zlab(code)+(/B$/.test(code)?'B':'')],['Nombre',e.name],['Híbridos (tríada / bajo en C)',hybTxt(code)||(n===4?'ninguno: no es tríada + bajo':'solo aplica a sets de 4 notas')],['Notas (clases de altura)',e['pitch-classes'].join(' ')],['Forma normal',an.normal_form.join(' ')],['Forma prima',an.prime_form.join(' ')],['Vector de intervalos','<'+an.ic_vector.join('')+'>'],['Complemento',e['complement-forte-code']||'—'],['Mate Z',an.z_mate||'—'],['Fórmula base ("I")',rootTxt+(base.origin==='libro'?'  — la del capítulo del libro':'  — A-form de tu página (raíz sin confirmar)')]];
  const dt=el_('table');rows.forEach(r=>{const tr=el_('tr');tr.appendChild(el_('th',null,r[0]));const td=el_('td',null,r[1]);td.className='l';tr.appendChild(td);if(r[0].startsWith('Fórmula')&&base.origin!=='libro'){tr.classList.add('alg')}dt.appendChild(tr)});bf.appendChild(dt);m.appendChild(bf);
  const pb=el_('button',{class:'play',style:'margin-top:8px'},'▶ Set arpegiado');pb.onclick=()=>{[...base.pcs].sort((a,b)=>a-b).forEach((p,i)=>pluck(48+p,i*0.3,0.9))};m.appendChild(pb);
+ DEGPLAY=n=>{const pcs=[...base.pcs].map(p=>(p+n)%12);const nt=pcs.slice().sort((a,b)=>a-b).map(pc=>48+pc);
+  pluck(36,0,1);nt.forEach(x=>pluck(x,0.02,0.8));pluck(36,1.7,1);nt.forEach((x,i)=>pluck(x,1.7+i*0.28,0.9))};
  if(ch)bookTables(ch,m);
  /* modos */
  const modos=SK.generarModosDelSet(SK.CHORDS_DATA,base.pcs);const bkT=ch&&ch.tables;
@@ -2220,13 +2318,15 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  const filas=SK.generarSuperposicionCromatica(SK.CHORDS_DATA,base.pcs),bset=bookSetOf(bkT&&bkT.overlay,n);
  addTbl(m,['Grado','Notas','Cifrado','Categoría','Híbrido','Forte','Solomon'].concat(ch&&bkT.overlay?['Libro: set','Libro: sobre C','Libro: cifrado','Libro: nombre']:[]),filas.map(f=>{const b=bset[f.grado];let kind='alg',vb='—';
    if(ch&&b&&b.set){const eq=nz(b.set)===nz(f.solomon_code);kind=eq?'':'flag';vb=eq?'= '+b.set:'libro: '+b.set}
-   const c=[f.grado,f.notas,f.cifrado.plain,f.categoria||'—',f.hibrido||'—',f.forte_code||'—',f.solomon_code||'—'];if(ch&&bkT.overlay)c.push(vb,b?b.slash:'—',b?b.cif:'—',b?b.name:'—');return {cells:c,kind}}),{left:[2,3,4,9,10]});
+   const c=[f.grado,f.notas,f.cifrado.plain,f.categoria||'—',f.hibrido||'—',f.forte_code||'—',f.solomon_code||'—'];if(ch&&bkT.overlay)c.push(vb,b?b.slash:'—',b?b.cif:'—',b?b.name:'—');return {cells:c,kind}}),{left:[2,3,4,9,10],deg:[0]});
+ if(ch&&bkT&&bkT.overlay){m.appendChild(el_('h3',{style:'font-weight:400;margin:14px 0 6px'},'Libro: tabla de superposición (tal cual)'));m.appendChild(tblN(bkT.overlay,{head:{r:0,c:1},deg:true,degSkip:1}))}
  /* mapa simplificado (agrupación por categoría de tu página) */
  m.appendChild(h2('Mapa simplificado'));
  m.appendChild(note('Cada grado de la superposición se clasifica con la tabla de categorías de tu página (Mayor, Menor, Dominante, Frigia, Locria, Disminuida). Criterio de la página; el libro agrupa a mano, por eso queda violeta aunque haya mapa en el libro.'));
  const grp={},none=[];filas.forEach(f=>{const mm=SK.categoriasMatches(f.conjunto);if(mm.tipo==='especificas')mm.matches.forEach(v=>{const k=v.categoria+'\u0001'+v.nombre;(grp[k]=grp[k]||{cat:v.categoria,nom:v.nombre,cif:v.cifrado,g:[]}).g.push(f.grado)});else none.push(f.grado+(mm.tipo==='ambiguo'?' (ambiguo)':''))});
  const mrows=Object.values(grp).sort((a,b)=>a.cat.localeCompare(b.cat)).map(x=>({cells:[x.cat,x.nom,x.cif,x.g.join(' / ')],kind:'alg'}));if(none.length)mrows.push({cells:['—','sin categoría','',none.join(' / ')],kind:'alg'});
- addTbl(m,['Categoría','Variante','Cifrado','Grados'],mrows,{left:[0,1,2,3]});
+ addTbl(m,['Categoría','Variante','Cifrado','Grados'],mrows,{left:[0,1,2,3],deg:[3]});
+ if(ch&&bkT&&(bkT.types||bkT.matrix)){m.appendChild(el_('h3',{style:'font-weight:400;margin:14px 0 6px'},'Libro: mapa simplificado (tal cual)'));if(bkT.types)m.appendChild(tblN(bkT.types,{head:{r:0,c:0},deg:true,degSkip:1}));if(bkT.matrix){m.appendChild(el_('div',{style:'height:10px'}));m.appendChild(tblN(bkT.matrix,{head:{r:0,c:1},deg:true}))}}
  /* sub / supersets */
  const oc=occ(base.pcs);const bookSup={};let hasBookSup=false;
  if(bkT&&bkT.supersets){hasBookSup=true;bkT.supersets.cells.forEach(c=>{(c.t.match(/\d+-[zZ]?\d+B?(?:: ?\d+)?/g)||[]).forEach(s=>{const [k,v]=s.split(/: ?/);bookSup[nz(k).replace(/B$/,'')]=v===undefined?null:+v})})}
@@ -2261,8 +2361,12 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  const bts=N.map((nm,i)=>{const b=el_('button',{'aria-pressed':i===0},nm);b.onclick=()=>{T=i;bts.forEach((x,j)=>x.setAttribute('aria-pressed',j===i));draw()};rs.appendChild(b);return b});m.appendChild(rs);
  const lg2=el_('div',{class:'legend'});Object.values(roles).sort((a,b)=>a.i-b.i).forEach(r=>{const s=el_('span');s.innerHTML='<i style="background:'+RC[r.i]+'"></i>'+r.label;lg2.appendChild(s)});m.appendChild(lg2);
  m.appendChild(mapBox);m.appendChild(secGroup);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Acordes'));m.appendChild(chBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Arpegios'));m.appendChild(arBox);m.appendChild(dsDet);
- const fbDet=el_('details',{class:'sec'});fbDet.appendChild(el_('summary',null,'Fauxbourdon / retardos (cadena 7→6)'));const fbBody=el_('div');fbDet.appendChild(fbBody);const fbSt={sec:2};let fbI=null,fbDirty=false;const fbFill=()=>{fbBody.innerHTML='';fbDirty=false;fbRender(fbBody,fbI,fbSt)};const fbUpdate=P=>{fbI=fbInfo(P,(base.pcs[0]+T)%12);fbDirty=true;if(!fbI){fbDet.style.display='none';return}fbDet.style.display='';if(fbDet.open)fbFill()};fbDet.addEventListener('toggle',()=>{if(fbDet.open&&fbDirty)fbFill()});m.appendChild(fbDet);
- const ivDet=el_('details',{class:'sec'});ivDet.appendChild(el_('summary',null,'Escalas por intervalos (terceras a décimas)'));const ivBody=el_('div');ivDet.appendChild(ivBody);let ivI=null,ivDirty=false;const ivFill=()=>{ivBody.innerHTML='';ivDirty=false;ivRender(ivBody,ivI)};const ivUpdate=P=>{ivI=fbInfo(P,(base.pcs[0]+T)%12);ivDirty=true;if(!ivI){ivDet.style.display='none';return}ivDet.style.display='';if(ivDet.open)ivFill()};ivDet.addEventListener('toggle',()=>{if(ivDet.open&&ivDirty)ivFill()});m.appendChild(ivDet);
+ const fbDet=el_('details',{class:'sec'});fbDet.appendChild(el_('summary',null,'Fauxbourdon / retardos (cadena 7→6)'));const fbBody=el_('div');fbDet.appendChild(fbBody);const fbSt={sec:2};let fbI=null,fbDirty=false;const fbFill=()=>{fbBody.innerHTML='';fbDirty=false;if(fbI)fbRender(fbBody,fbI,fbSt)};const fbUpdate=P=>{fbI=fbInfo(P,(base.pcs[0]+T)%12);fbDirty=true;if(!fbI){fbDet.style.display='none';return}fbDet.style.display='';if(fbDet.open)fbFill()};fbDet.addEventListener('toggle',()=>{if(fbDet.open&&fbDirty)fbFill()});m.appendChild(fbDet);
+ const ivDet=el_('details',{class:'sec'});ivDet.appendChild(el_('summary',null,'Escalas por intervalos (terceras a décimas)'));const ivBody=el_('div');ivDet.appendChild(ivBody);let ivI=null,ivDirty=false;const ivFill=()=>{ivBody.innerHTML='';ivDirty=false;if(ivI)ivRender(ivBody,ivI)};const ivUpdate=P=>{ivI=fbInfo(P,(base.pcs[0]+T)%12);ivDirty=true;if(!ivI){ivDet.style.display='none';return}ivDet.style.display='';if(ivDet.open)ivFill()};ivDet.addEventListener('toggle',()=>{if(ivDet.open&&ivDirty)ivFill()});m.appendChild(ivDet);
+ const mkDet=(title,fill,test)=>{const d=el_('details',{class:'sec'});d.appendChild(el_('summary',null,title));const body=el_('div');d.appendChild(body);let cur=null,dirty=false;const go=()=>{dirty=false;if(cur)fill(body,cur)};
+  d.addEventListener('toggle',()=>{if(d.open&&dirty)go()});m.appendChild(d);return P=>{const ok=test(P);cur=ok?P:null;dirty=true;if(!ok){d.style.display='none';return}d.style.display='';if(d.open)go()}};
+ const q4Update=mkDet('Mapa de escalas de acordes por cuartas',q4Render,P=>!!q4Stacks(P));
+ const psUpdate=mkDet('Escalas: posiciones vertical y horizontal (con dedos)',psRender,P=>P.length>=5&&P.length<=9);
  /* libro: acordes y arpegios por tónica */
  const bookCh={},bookAr={};let bcTot=0,bcHit=0,baTot=0,baHit=0;const allV={};
  if(ch){ch.open.forEach(o=>{const pcs=o.notes.map(x=>(TUN[x[0]]+x[1])%12),t=o.t!==undefined?o.t:fitBase(base,pcs);if(t!==null)(bookCh[t]=bookCh[t]||[]).push(o.notes)});
@@ -2325,7 +2429,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   const arps=[];ba.forEach(a=>arps.push({seq:a,k:'book'}));B.slice(0,48).forEach(b=>{if(!bAsig.has(sig(b)))arps.push({seq:b,k:'alg'})});
   const ah=el_('div');arBox.appendChild(ah);paged(arBox,ah,arps,(a)=>{const i=ah.childNodes.length;const seq=a.seq;const vis=seq.filter(x=>x[3]!==2);const c=el_('div',{class:'card arp'+(a.k==='alg'?' alg':'')});const A=el_('div',{class:'a'}),Bd=el_('div',{class:'b'});
    const bx=boxSVG(vis,i);A.appendChild(bx.svg);const st=staffSVG(seq);Bd.appendChild(st);Bd.appendChild(tabSVG(vis));if(a.k==='alg')A.appendChild(el_('span',{class:'tag'},'algoritmo'));c.appendChild(A);c.appendChild(Bd);
-   c.addEventListener('click',()=>{playArp(seq,bx.dots);const ne=seq.map((_,k)=>st.__notes[k].el);let pos=0;seq.forEach((q,k)=>{setTimeout(()=>flash(ne[k],Math.max(160,q[2]*0.13*900)),pos*0.13*1000);pos+=q[2]})});ah.appendChild(c)},12);dsUpdate(P);fbUpdate(P);ivUpdate(P)}
+   c.addEventListener('click',()=>{playArp(seq,bx.dots);const ne=seq.map((_,k)=>st.__notes[k].el);let pos=0;seq.forEach((q,k)=>{setTimeout(()=>flash(ne[k],Math.max(160,q[2]*0.13*900)),pos*0.13*1000);pos+=q[2]})});ah.appendChild(c)},12);dsUpdate(P);fbUpdate(P);ivUpdate(P);q4Update(P);psUpdate(P)}
  draw();
  if(wantPcs&&wantPcs.length===base.pcs.length){const t=[...Array(12).keys()].find(t=>base.pcs.every(p=>wantPcs.includes((p+t)%12)));if(t)bts[t].click();if(t===undefined){fixed=wantPcs;rs.addEventListener('click',()=>{fixed=null})}}
  if(ch){m.appendChild(note(COV))}
@@ -2336,8 +2440,8 @@ function bookTables(ch,m){const T=ch.tables;
  m.appendChild(h2('Tus tablas del libro (tal cual)'));m.appendChild(note('Como están impresas, con su orientación original: acorde sobre C (G/C…), tu cifrado y tus nombres. Lo de abajo lo calcula el algoritmo.'));
  const row=el_('div',{class:'row'});if(T.modes)row.appendChild(tblN(T.modes,{head:{r:0,c:1}}));if(T.vector)row.appendChild(tblN(T.vector,{head:{r:1,c:0}}));if(row.childNodes.length)m.appendChild(row);
  if(T.overlay){m.appendChild(el_('div',{style:'height:12px'}));const fm={};ch.qa.filter(f=>f.col).forEach(f=>fm[f.col]='El libro imprime '+f.book+' · cálculo: '+f.calc);
-  m.appendChild(tblN(T.overlay,{head:{r:0,c:1},flag:(c,tb)=>{if(c.c===0||!/^\d{1,2}-[zZ]?\d+B?$/.test(c.t.trim()))return null;const lab=(tb.cells.find(x=>x.r===c.r&&x.c===0)||{}).t;return fm[lab]||null}}))}
- if(T.types||T.matrix){m.appendChild(el_('div',{style:'height:12px'}));if(T.types)m.appendChild(tblN(T.types,{head:{r:0,c:0}}));m.appendChild(el_('div',{style:'height:10px'}));if(T.matrix)m.appendChild(tblN(T.matrix,{head:{r:0,c:1}}))}
+  m.appendChild(tblN(T.overlay,{head:{r:0,c:1},deg:true,degSkip:1,flag:(c,tb)=>{if(c.c===0||!/^\d{1,2}-[zZ]?\d+B?$/.test(c.t.trim()))return null;const lab=(tb.cells.find(x=>x.r===c.r&&x.c===0)||{}).t;return fm[lab]||null}}))}
+ if(T.types||T.matrix){m.appendChild(el_('div',{style:'height:12px'}));if(T.types)m.appendChild(tblN(T.types,{head:{r:0,c:0},deg:true,degSkip:1}));m.appendChild(el_('div',{style:'height:10px'}));if(T.matrix)m.appendChild(tblN(T.matrix,{head:{r:0,c:1},deg:true}))}
  if(T.supersets){const d=el_('details');d.appendChild(el_('summary',null,'Supersets (tabla del libro)'));d.appendChild(tblN(T.supersets,{}));m.appendChild(d)}
 }
 function bookPages(ch,m){

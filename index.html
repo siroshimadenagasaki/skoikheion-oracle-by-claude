@@ -6318,7 +6318,7 @@ const SF_EXTRA_DIR = "Extra v2";
 // Teléfono: solo los sonidos básicos (ni se cargan ni se descargan los extras). ?todo fuerza todo; ?noextras fuerza básicos en cualquier equipo.
 const SF_SOLO_BASICOS = /[?&]noextras\b/.test(location.search) ||
   (/iPhone|iPod|Android|Mobi/i.test(navigator.userAgent) && !/[?&]todo\b/.test(location.search));
-document.getElementById("testBanner").textContent = "TEST 18 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
+document.getElementById("testBanner").textContent = "TEST 19 · " + (SF_SOLO_BASICOS ? "SOLO BÁSICOS" : "TODO");
 const HIFI_MANIFEST_URL = SF_ROOT_DIR.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(SF_EXTRA_DIR) + "/manifest.json";
 // Fallback embebido si Soundfonts v2/Extra v2/manifest.json todavía no existe
 // en el repo o falla el fetch — mismo contenido que HIFI_FILES tenía
