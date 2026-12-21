@@ -51,6 +51,7 @@ nav#nav a,nav#nav span.u{display:flex;justify-content:space-between;gap:8px;padd
 nav#nav a{font-weight:600}nav#nav a:hover,nav#nav a.cur{background:var(--acc);color:var(--bg)}
 nav#nav span.u{color:var(--mut)}nav#nav em{font-style:normal;color:var(--mut);font-variant-numeric:tabular-nums}
 nav#nav a:hover em,nav#nav a.cur em{color:var(--bg)}
+nav#nav a.inb{background:color-mix(in srgb,var(--acc) 16%,transparent);box-shadow:inset 3px 0 0 var(--acc)}nav#nav a.inb em{color:var(--acc)}nav#nav a.inb:hover,nav#nav a.inb.cur{background:var(--acc);color:var(--bg)}nav#nav a.inb:hover em,nav#nav a.inb.cur em{color:var(--bg)}
 .qa{border:1px solid #f2a100;border-radius:10px;padding:10px 14px;margin:14px 0;background:color-mix(in srgb,#f2a100 10%,var(--card))}
 .qa ul{margin:6px 0 0 18px;padding:0}
 td.flag{outline:2px solid #f2a100;outline-offset:-2px}
@@ -2360,7 +2361,7 @@ function buildNav(q){const nv=document.getElementById('nav');nv.innerHTML='';
  const tabs=el_('div',{class:'tabs'});[['sets','Todos los sets'],['book','Índice del libro']].forEach(([k,t])=>{const b=el_('button',{'aria-pressed':navMode===k},t);b.onclick=()=>{navMode=k;buildNav('')};tabs.appendChild(b)});nv.appendChild(tabs);
  const inp=el_('input',{placeholder:'Buscar…',value:q||''});inp.oninput=()=>{buildNav(inp.value);const i=document.querySelector('#nav input');i.focus();i.setSelectionRange(i.value.length,i.value.length)};nv.appendChild(inp);const ql=(q||'').toLowerCase();const cur=decodeURIComponent(location.hash.slice(1)).split('/')[0];
  if(navMode==='sets'){let last=0;SETS.forEach(e=>{const c=e['forte-code'],lab=zlab(c)+(/B$/.test(c)?'B':'');if(ql&&!((lab+' '+e.name+' '+hybTxt(c)).toLowerCase().includes(ql)))return;const n=e['pitch-classes'].length;if(n!==last){last=n;nv.appendChild(el_('h4',null,n+' NOTAS'))}
-   const a=el_('a',{href:'#'+c});if(cur===c)a.className='cur';const s=el_('span');s.innerHTML=lab+'  <small style="opacity:.7">'+fullName(c).slice(0,34)+'</small>';a.appendChild(s);a.appendChild(el_('em',null,CH[c]?'●':(BOOK.nav.some(x=>x.f===c)?'○':'')));nv.appendChild(a)})}
+   const a=el_('a',{href:'#'+c});if(CH[c])a.className='inb';if(cur===c)a.className=(CH[c]?'inb ':'')+'cur';const s=el_('span');s.innerHTML=lab+'  <small style="opacity:.7">'+fullName(c).slice(0,34)+'</small>';a.appendChild(s);a.appendChild(el_('em',null,CH[c]?'●':(BOOK.nav.some(x=>x.f===c)?'○':'')));nv.appendChild(a)})}
  else{const ids=new Set(BOOK.chapters.map(c=>c.id));
   BOOK.nav.forEach(x=>{const t=x.t.replace(/[ -  ]+/g,' ').replace(/\s{2,}\d+$/,'').trim();if(ql&&!(t.toLowerCase().includes(ql)||(x.f||'').toLowerCase().includes(ql)))return;
    const target=x.f&&ENT[x.f]?x.f:null,e=target?el_('a',{href:'#'+target}):el_('span',{class:'u'});if(target&&cur===target)e.className='cur';
