@@ -2328,6 +2328,14 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  const grp={},none=[],inc={};filas.forEach(f=>{const mm=SK.categoriasMatches(f.conjunto);if(mm.tipo==='especificas')mm.matches.forEach(v=>{const k=v.categoria+'\u0001'+v.nombre;(grp[k]=grp[k]||{cat:v.categoria,nom:v.nombre,cif:v.cifrado,g:[]}).g.push(f.grado)});else{const fm=famFits(f.conjunto);if(fm.length)fm.forEach(F=>{(inc[F]=inc[F]||[]).push(f.grado)});else none.push(f.grado+(mm.tipo==='ambiguo'?' (ambiguo)':''))}});
  const mrows=Object.values(grp).sort((a,b)=>a.cat.localeCompare(b.cat)).map(x=>({cells:[x.cat,x.nom,x.cif,x.g.join(' / ')],kind:'alg'}));['Mayor','Menor','Dominante','Frigia','Locria'].forEach(F=>{if(inc[F])mrows.push({cells:[F,'incompleto (cabe en el modo)','',inc[F].join(' / ')],kind:'alg'})});if(none.length)mrows.push({cells:['—','sin categoría','',none.join(' / ')],kind:'alg'});
  addTbl(m,['Categoría','Variante','Cifrado','Grados'],mrows,{left:[0,1,2,3],deg:[3]});
+ {const FK={Major:'Mayor',Mayor:'Mayor',Minor:'Menor',Menor:'Menor',Dominant:'Dominante',Dominante:'Dominante',Phrygian:'Frigia',Frigia:'Frigia',Locrian:'Locria',Locria:'Locria',Diminished:'Disminuida'};
+  const tb=m.lastElementChild.querySelector('table'),famD={},famCell={};
+  [...tb.rows].slice(1).forEach(tr=>{const F=FK[tr.cells[0].textContent.trim()];if(!F)return;(famD[F]=famD[F]||new Set());if(!famCell[F])famCell[F]=tr.cells[0];
+   tr.cells[3].textContent.split('/').forEach(x=>{const k=x.replace(/\(.*?\)/g,'').trim(),i=SK.ROMAN_DEGREES.indexOf(k);if(i>=0)famD[F].add(i)})});
+  Object.keys(famCell).forEach(F=>{const ds=[...famD[F]].sort((a,b)=>a-b);if(!ds.length)return;
+   const b=el_('button',{class:'cplay',type:'button',title:'Escuchar '+(ds.length>1?'los '+ds.length+' grados':'el grado')+' de '+F+' (sobre bajo C), uno tras otro'},'\u25B6');b.style.marginLeft='6px';
+   b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();ds.forEach((n,i)=>{const t=i*1.5,nt=[...base.pcs].map(p=>(p+n)%12).sort((a,b)=>a-b).map(pc=>48+pc);pluck(36,t,1);nt.forEach((x,j)=>pluck(x,t+0.02+j*0.03,0.8))})};
+   famCell[F].appendChild(b)})}
  if(ch&&bkT&&(bkT.types||bkT.matrix)){m.appendChild(el_('h3',{style:'font-weight:400;margin:14px 0 6px'},'Libro: mapa simplificado (tal cual)'));if(bkT.types)m.appendChild(tblN(bkT.types,{head:{r:0,c:0},deg:true,degSkip:1}));if(bkT.matrix){m.appendChild(el_('div',{style:'height:10px'}));m.appendChild(tblN(bkT.matrix,{head:{r:0,c:1},deg:true}))}}
  /* sub / supersets */
  const oc=occ(base.pcs);const bookSup={};let hasBookSup=false;
