@@ -2073,6 +2073,76 @@ function dsRender(box,P,n){const bk=dsFromBook(P),pos=bk||dsPositions(P);
   const pb=el_('button',{class:'play',style:'font-size:12px;padding:2px 10px'},'▶');h.appendChild(pb);box.appendChild(h);
   const r=dsSVG(p.dy,'Posición '+nm+': '+p.dy.length+' dyads numerados');box.appendChild(r.svg);pb.onclick=()=>dsPlay(p.dy,r.refs)});
  const lg=el_('div',{class:'note',style:'margin-top:10px'});lg.innerHTML='Azul = nota grave, naranja = nota aguda; de claro (primero) a oscuro (último). Línea entre las dos graves que comparten aguda; de su punto medio sale la línea a la aguda. Cápsula partida: la misma nota hace de aguda y de grave (aguda a la izquierda, grave a la derecha).';box.appendChild(lg)}
+/* ===== Fauxbourdon / retardos (cadena 7→6) ===== */
+const FB_TUN=[64,59,55,50,45,40],FB_SN=['e','B','G','D','A','E'],FB_MAXF=22,FB_CM=[0,2,4,5,7,9,11],FB_DEG={0:0,2:1,4:2,5:3,7:4,9:5,11:6};
+const FB_DATA=[{"name":"En quinta (2 voces)","ev":[[[2,14],[0,15]],[[0,13]],[[2,12],[0,13]],[[0,12]],[[2,10],[0,12]],[[0,10]],[[2,9],[0,10]],[[0,8]],[[1,13],[3,12]],[[1,12]],[[1,12],[3,10]],[[1,10]],[[1,10],[3,9]],[[1,8]],[[2,12],[4,12]],[[2,10]],[[2,10],[4,10]],[[2,9]],[[2,9],[4,8]],[[2,7]],[[3,12],[5,12]],[[3,10]],[[3,10],[5,10]],[[3,9]],[[3,9],[5,8]],[[3,7]],[[0,7],[2,5]],[[0,5]],[[0,5],[2,4]],[[0,3]],[[0,3],[2,2]],[[0,1]],[[3,5],[1,6]],[[1,5]],[[3,3],[1,5]],[[1,3]],[[2,7],[4,7]],[[2,5]],[[2,5],[4,5]],[[2,4]],[[2,4],[4,3]],[[2,2]],[[3,7],[5,7]],[[3,5]],[[3,5],[5,5]],[[3,3]],[[3,3],[5,3]],[[3,2]],[[3,2],[5,1]],[[3,0]]]},{"name":"En quinta 3 voces","ev":[[[2,14],[0,15],[1,13]],[[0,13]],[[2,12],[0,13],[1,12]],[[0,12]],[[2,10],[0,12],[1,10]],[[0,10]],[[0,10],[2,9],[1,8]],[[0,8]],[[2,10],[1,13],[3,12]],[[1,12]],[[1,12],[3,10],[2,9]],[[1,10]],[[2,14],[3,12],[4,14]],[[2,12]],[[2,12],[3,10],[4,12]],[[2,10]],[[2,10],[4,10],[3,9]],[[2,9]],[[2,9],[3,7],[4,8]],[[2,7]],[[3,12],[4,10],[5,12]],[[3,10]],[[4,8],[3,10],[5,10]],[[3,9]],[[3,9],[5,8],[4,7]],[[3,7]],[[0,7],[1,5],[2,5]],[[0,5]],[[0,5],[1,3],[2,4]],[[0,3]],[[0,3],[1,1],[2,2]],[[0,1]],[[3,5],[1,6],[2,4]],[[1,5]],[[3,3],[1,5],[2,2]],[[1,3]],[[3,5],[4,7],[2,7]],[[2,5]],[[3,3],[4,5],[2,5]],[[2,4]],[[3,2],[4,3],[2,4]],[[2,2]],[[3,0],[4,2],[2,2]],[[2,0]],[[3,5],[5,5],[4,3]],[[3,3]],[[3,3],[5,3],[4,2]],[[3,2]],[[3,2],[5,1],[4,0]],[[3,0]]]},{"name":"En quinta abiertos","ev":[[[4,12],[1,13],[0,15]],[[0,13]],[[4,10],[1,12],[0,13]],[[0,12]],[[1,10],[0,12],[4,8]],[[0,10]],[[0,10],[4,7],[1,8]],[[0,8]],[[1,13],[5,10],[2,10]],[[1,12]],[[5,8],[2,9],[1,12]],[[1,10]],[[5,7],[2,7],[1,10]],[[1,8]],[[1,8],[5,5],[2,5]],[[1,6]],[[4,5],[1,6],[0,8]],[[0,7]],[[4,3],[1,5],[0,7]],[[0,5]],[[4,2],[1,3],[0,5]],[[0,3]],[[1,8],[5,5],[2,5]],[[1,6]],[[1,6],[5,3],[2,4]],[[1,5]],[[1,5],[5,1],[2,2]],[[1,3]],[[1,3],[5,0],[2,0]],[[1,1]]]},{"name":"En tercera","ev":[[[0,15],[1,15],[3,14]],[[1,13]],[[0,13],[1,13],[3,12]],[[1,12]],[[0,12],[1,12],[3,10]],[[1,10]],[[0,10],[1,10],[3,9]],[[1,8]],[[1,13],[4,12],[2,12]],[[2,10]],[[1,12],[4,10],[2,10]],[[2,9]],[[4,8],[2,9],[1,10]],[[2,7]],[[3,12],[2,12],[5,12]],[[3,10]],[[3,10],[2,10],[5,10]],[[3,9]],[[3,9],[2,9],[5,8]],[[3,7]],[[3,7],[2,7],[5,7]],[[3,5]],[[3,5],[2,5],[5,5]],[[3,3]],[[0,8],[1,8],[3,7]],[[1,6]],[[0,7],[1,6],[3,5]],[[1,5]],[[0,5],[1,5],[3,3]],[[1,3]],[[1,8],[4,7],[2,7]],[[2,5]],[[1,6],[4,5],[2,5]],[[2,4]],[[1,5],[4,3],[2,4]],[[2,2]],[[1,3],[4,2],[2,2]],[[2,0]],[[3,5],[2,5],[5,5]],[[3,3]],[[3,3],[2,4],[5,3]],[[3,2]],[[3,2],[2,2],[5,1]],[[3,0]]]},{"name":"En tercera mayor","ev":[[[0,15],[1,15],[3,14]],[[1,13]],[[0,13],[1,13],[3,12]],[[1,12]],[[0,12],[1,12],[3,10]],[[1,10]],[[0,10],[1,10],[3,9]],[[1,8]],[[1,13],[4,12],[2,12]],[[2,10]],[[1,12],[4,10],[2,10]],[[2,9]],[[4,8],[2,9],[1,10]],[[2,7]],[[3,12],[2,12],[5,12]],[[3,10]],[[3,10],[2,10],[5,10]],[[3,9]],[[3,9],[2,9],[5,8]],[[3,7]],[[3,7],[2,7],[5,7]],[[3,5]],[[3,5],[2,5],[5,5]],[[3,3]],[[0,8],[1,8],[3,7]],[[1,6]],[[0,7],[1,6],[3,5]],[[1,5]],[[0,5],[1,5],[3,3]],[[1,3]],[[1,8],[4,7],[2,7]],[[2,5]],[[1,6],[4,5],[2,5]],[[2,4]],[[1,5],[4,3],[2,4]],[[2,2]],[[1,3],[4,2],[2,2]],[[2,0]],[[3,5],[2,5],[5,5]],[[3,3]],[[3,3],[2,4],[5,3]],[[3,2]],[[3,2],[2,2],[5,1]],[[3,0]]]}];
+/* P = pcs del set (ya transpuestos), rootPc = tónica elegida. Devuelve null si el set no sirve para esta dinámica. */
+function fbInfo(P,rootPc){if(P.length!==7)return null;const S=new Set(P);
+ for(let t=0;t<12;t++)if(FB_CM.every(x=>S.has((x+t)%12)))return {lad:FB_CM,root:t,src:'pdf'};
+ if(!S.has(rootPc))return null;const lad=[...S].map(p=>(p-rootPc+12)%12).sort((a,b)=>a-b);
+ for(let i=0;i<7;i++){const s=(lad[(i+1)%7]-lad[i]+12)%12,s2=(lad[(i+2)%7]-lad[(i+1)%7]+12)%12,t=(lad[(i+2)%7]-lad[i]+12)%12,q=(lad[(i+4)%7]-lad[i]+12)%12;
+  if(s<1||s>3||(s===1&&s2===1)||t<3||t>4||q<6||q>8)return null}
+ return {lad,root:rootPc,src:'calc'}}
+/* mismo esqueleto del PDF (acordes de 3 voces, cuerdas) pero cada voz va al mismo GRADO de esta escala */
+function fbBuild(info,si){const sec=FB_DATA[si];let best=null;
+ for(const oc of [0,-1]){const ev=sec.ev.map(ns=>{const out=[];for(const q of ns){const p=FB_TUN[q[0]]+q[1],ad=Math.floor(p/12)*7+FB_DEG[p%12],np=12*Math.floor(ad/7)+info.lad[ad%7]+info.root+12*oc,f=np-FB_TUN[q[0]];if(f<0||f>FB_MAXF)return null;out.push([q[0],f])}return out}),ok=ev.filter(Boolean).length;
+  if(!best||ok>best.ok)best={ok,ev,oc}}
+ return best}
+function fbRender(box,info,stt){
+ const TUN=FB_TUN,SN=FB_SN,NS='http://www.w3.org/2000/svg',P=q=>TUN[q[0]]+q[1],same=(a,b)=>a&&b&&a[0]==b[0]&&a[1]==b[1];
+ const mk=(p,t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;p.appendChild(e);return e};
+ const hx=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16)),lerp=(a,b,u)=>'#'+hx(a).map((v,i)=>Math.round(v+(hx(b)[i]-v)*u).toString(16).padStart(2,'0')).join('');
+ const lum=c=>{const v=hx(c);return .3*v[0]+.59*v[1]+.11*v[2]},tx=c=>lum(c)<150?'#fff':'#26215C';
+ box.appendChild(el_('p',{class:'note'},info.src==='pdf'?'Del PDF «My fouxbourdon v6, cadena de retardos» (Franco Amarilla): descenso en cadena de retardos 7→6, transpuesto a esta tónica.':'Calculado: el mismo esqueleto del PDF (acordes de 3 voces en las mismas cuerdas) pero cada voz va al mismo GRADO de esta escala. No son digitaciones del PDF; son una propuesta.'));
+ const bar=el_('div',{style:'display:flex;gap:10px;align-items:center;margin:6px 0'});bar.appendChild(el_('span',{class:'note',style:'margin:0'},'Secuencia: '));
+ const sel=el_('select',{style:'height:30px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 8px'});
+ FB_DATA.forEach((s,i)=>{const o=el_('option',{value:i},s.name);sel.appendChild(o)});sel.value=stt.sec;bar.appendChild(sel);box.appendChild(bar);
+ const stEl=el_('div',{style:'font-size:14px;margin:0 0 6px'}),maps=el_('div');box.appendChild(stEl);box.appendChild(maps);
+ const lg=el_('div',{class:'note',style:'margin-top:10px'});lg.innerHTML='Cada acorde tiene su color y su número (1, 2, 3…). <b style="color:#378ADD">Celeste</b> (sin número) = nota a la que llega la voz que se mueve. Cápsula partida: la misma nota, celeste (llega) y color del acorde siguiente. El último acorde de cada diapasón se repite al inicio del siguiente (mismas notas, otra posición).';box.appendChild(lg);
+ box.appendChild(el_('p',{class:'note'},'Retardos: en la voz superior o media 9-8, 7-6, 4-3; en el bajo 2-3, 4-5 (no 7-8) — comentario de Franco Amarilla en el PDF. Las notas largas son inferidas, no vienen del PDF.'));
+ function load(){stt.sec=+sel.value;const B=fbBuild(info,stt.sec),ev=B.ev;maps.innerHTML='';
+  /* acordes = eventos con >=2 notas; mv = nota suelta siguiente; gap = faltan eventos fuera del diapasón */
+  const C=[];ev.forEach((e,i)=>{if(!e||e.length<2)return;const nx=ev[i+1],mv=nx&&nx.length==1?nx[0]:null,pv=ev[i-1],gap=i>0&&!pv;C.push({n:e,mv,gap,key:[...new Set(e.map(q=>q[0]))].sort().join('')})});
+  const drop=ev.filter(e=>!e).length;
+  if(C.length<2){maps.appendChild(el_('p',{class:'note'},'Con esta tónica casi nada entra en el diapasón (trastes 0–'+FB_MAXF+').'));stEl.textContent='';return}
+  const N=C.length,step=(a,b)=>{const x=a.n.map(P).sort((u,v)=>u-v),y=b.n.map(P).sort((u,v)=>u-v);return x.length==y.length&&x.every((v,k)=>Math.abs(v-y[k])<=3)};
+  const fr=[];C.forEach(g=>{g.n.forEach(q=>fr.push(q[1]));if(g.mv)fr.push(g.mv[1])});
+  const groups=[];C.forEach((g,i)=>{const L=groups[groups.length-1],e={i,n:g.n,mv:g.mv,gap:g.gap};if(L&&L.key==g.key&&!g.gap)L.L.push(e);else groups.push({key:g.key,L:[e]})});
+  const org=g=>{if(!g.mv)return null;let b=null;g.n.forEach(q=>{const d=P(q)-P(g.mv);if(d>=1&&d<=3&&(!b||d<P(b)-P(g.mv)))b=q});return b};
+  groups.forEach((gr,gi)=>{gr.rep=null;gr.how='';if(gi==0)return;const a=C[gr.L[0].i-1],b=C[gr.L[0].i];
+   if(b.gap){gr.how='gap';return}
+   if(!step(a,b)){gr.how='jump';return}
+   gr.how='step';const sa=[...a.n].sort((u,v)=>P(u)-P(v)),sb=[...b.n].sort((u,v)=>P(u)-P(v)),mp=new Map();let ok=true;const nn=[];
+   sa.forEach((q,k)=>{const s=sb[k][0],f=P(q)-TUN[s];if(f<0||f>FB_MAXF)ok=false;nn.push([s,f]);mp.set(q,[s,f])});
+   if(!ok||new Set(nn.map(q=>q[0])).size!=nn.length)return;
+   let mv=null;if(a.mv){const o=org(a);if(o){const s=mp.get(o)[0],f=P(a.mv)-TUN[s];if(f>=0&&f<=FB_MAXF)mv=[s,f]}}
+   if(a.mv&&!mv)return;
+   gr.rep={i:gr.L[0].i-1,n:nn,mv,rep:true};gr.L.unshift(gr.rep);nn.forEach(q=>fr.push(q[1]));if(mv)fr.push(mv[1])});
+  const mn=Math.min(...fr),mx=Math.max(...fr),f0=mn==0?0:Math.max(1,mn-1),f1=mx+1,nf=f1-f0+1,x0=44,cw=Math.min(52,Math.floor(610/nf)),ch=26,y0=22,Wd=x0+cw*nf+16,R=11;
+  const PAL=['#EF9F27','#D85A30','#7F77DD','#639922','#D4537E','#BA7517'],yc=i=>PAL[i%PAL.length],bc=i=>lerp('#B5D4F4','#0C447C',N>1?i/(N-1):0);
+  groups.forEach(gr=>{const L=gr.L,own=L.filter(e=>!e.rep);
+   const h=el_('div',{style:'font-size:13px;color:var(--mut);margin:12px 0 2px'}),f=own[0].i;
+   let tr='';if(gr.how=='jump')tr=' · salto desde el acorde '+f+' (cambio de octava)';else if(gr.how=='gap')tr=' · corte: faltan acordes que no entran en el diapasón';else if(gr.how=='step')tr=' · viene del acorde '+f+(gr.rep?': se repite acá, mismas notas en otra posición':': las voces bajan por grados y se reubican en otras cuerdas');
+   h.textContent='cuerdas '+gr.key.split('').map(Number).map(s=>SN[s]).join('-')+' · acordes '+(L[0].i+1)+'–'+(L[L.length-1].i+1)+tr;maps.appendChild(h);
+   const svg=document.createElementNS(NS,'svg');svg.setAttribute('width','100%');svg.setAttribute('viewBox','0 0 '+Wd+' 196');svg.setAttribute('role','img');svg.setAttribute('aria-label','Diapasón: acordes '+(L[0].i+1)+' a '+(L[L.length-1].i+1));maps.appendChild(svg);
+   const X=f=>x0+(f-f0)*cw+cw/2,Y=s=>y0+s*ch,cx=q=>X(q[1]),cy=q=>Y(q[0]);
+   for(let f=f0;f<=f1+1;f++){const x=x0+(f-f0)*cw;mk(svg,'line',{x1:x,x2:x,y1:y0,y2:y0+5*ch,stroke:f==1?'var(--mut)':'var(--line)','stroke-width':f==1?3:1.2});
+    if(f<=f1)mk(svg,'text',{x:x+cw/2,y:y0+5*ch+17,'text-anchor':'middle','font-size':12,fill:'var(--mut)'},f);
+    if(f<=f1&&[3,5,7,9,12,15,17,19,21].includes(f))mk(svg,'circle',{cx:x+cw/2,cy:y0+5*ch+28,r:3,fill:'var(--mut)'})}
+   for(let s=0;s<6;s++){const used=gr.key.includes(String(s));mk(svg,'line',{x1:x0,x2:x0+cw*nf,y1:Y(s),y2:Y(s),stroke:'var(--mut)','stroke-width':1+s*.25,opacity:used?1:.35});mk(svg,'text',{x:x0-22,y:Y(s)+4,'text-anchor':'middle','font-size':12,fill:'var(--mut)',opacity:used?1:.5},SN[s])}
+   const caps=new Set();
+   L.forEach((g,k)=>{const nx=L[k+1],o=org(g),i=g.i;
+    if(o&&g.mv)mk(svg,'line',{x1:cx(o),y1:cy(o),x2:cx(g.mv),y2:cy(g.mv),stroke:bc(i),'stroke-width':4,'stroke-linecap':'round'});
+    if(nx){const a=[...g.n].sort((p,q)=>P(p)-P(q)),b=[...nx.n].sort((p,q)=>P(p)-P(q));
+     if(a.length==b.length)a.forEach((q,m)=>{if(q===o)return;const r=b[m];if(Math.abs(P(q)-P(r))<=3&&!same(q,r))mk(svg,'line',{x1:cx(q),y1:cy(q),x2:cx(r),y2:cy(r),stroke:yc(i),'stroke-width':2.5,'stroke-linecap':'round'})});
+     if(g.mv){const r=nx.n.find(q=>P(q)==P(g.mv));if(r&&!same(r,g.mv))mk(svg,'line',{x1:cx(g.mv),y1:cy(g.mv),x2:cx(r),y2:cy(r),stroke:bc(i),'stroke-width':2,'stroke-dasharray':'4 3'});if(r&&same(r,g.mv))caps.add(k)}}});
+   const dot=(q,c,t)=>{mk(svg,'circle',{cx:cx(q),cy:cy(q),r:R,fill:c,stroke:'var(--ink)','stroke-width':.8});if(t)mk(svg,'text',{x:cx(q),y:cy(q)+4,'text-anchor':'middle','font-size':12,'font-weight':500,fill:tx(c)},t)};
+   const cap=(q,cl,cr,t2)=>{const x=cx(q),y=cy(q),a='stroke:var(--ink);stroke-width:.8';mk(svg,'path',{d:'M'+x+' '+(y-R)+'L'+(x-5)+' '+(y-R)+'A'+R+' '+R+' 0 0 0 '+(x-5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cl,style:a});mk(svg,'path',{d:'M'+x+' '+(y-R)+'L'+(x+5)+' '+(y-R)+'A'+R+' '+R+' 0 0 1 '+(x+5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cr,style:a});mk(svg,'text',{x:x-8,y:y+4,'text-anchor':'middle','font-size':11,'font-weight':500,fill:tx(cl)},t2)};
+   L.forEach((g,k)=>{g.n.forEach(q=>{const pm=k>0&&L[k-1].mv&&same(q,L[k-1].mv)&&caps.has(k-1);if(pm)return;dot(q,yc(g.i),g.i+1)})});
+   L.forEach((g,k)=>{if(!g.mv)return;if(caps.has(k))cap(g.mv,yc(L[k+1].i),bc(g.i),L[k+1].i+1);else dot(g.mv,bc(g.i),'')})});
+  stEl.textContent=N+' acordes · '+groups.length+(groups.length==1?' set de cuerdas':' sets de cuerdas')+' · trastes '+f0+'–'+f1+(drop?' · '+drop+(drop==1?' evento queda':' eventos quedan')+' fuera del diapasón (trastes 0–'+FB_MAXF+') con esta tónica':'')}
+ sel.onchange=load;load()}
+
 function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=baseFor(code),n=e['pitch-classes'].length;setRolesFrom(base);
  const nv=BOOK.nav.find(x=>x.f===code);const title=nv?nv.t.split(' / ')[0]:fullName(code);
  m.appendChild(el_('h1',null,title));
@@ -2144,6 +2214,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  const bts=N.map((nm,i)=>{const b=el_('button',{'aria-pressed':i===0},nm);b.onclick=()=>{T=i;bts.forEach((x,j)=>x.setAttribute('aria-pressed',j===i));draw()};rs.appendChild(b);return b});m.appendChild(rs);
  const lg2=el_('div',{class:'legend'});Object.values(roles).sort((a,b)=>a.i-b.i).forEach(r=>{const s=el_('span');s.innerHTML='<i style="background:'+RC[r.i]+'"></i>'+r.label;lg2.appendChild(s)});m.appendChild(lg2);
  m.appendChild(mapBox);m.appendChild(secGroup);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Acordes'));m.appendChild(chBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Arpegios'));m.appendChild(arBox);m.appendChild(dsDet);
+ const fbDet=el_('details',{class:'sec'});fbDet.appendChild(el_('summary',null,'Fauxbourdon / retardos (cadena 7→6)'));const fbBody=el_('div');fbDet.appendChild(fbBody);const fbSt={sec:2};let fbI=null,fbDirty=false;const fbFill=()=>{fbBody.innerHTML='';fbDirty=false;fbRender(fbBody,fbI,fbSt)};const fbUpdate=P=>{fbI=fbInfo(P,(base.pcs[0]+T)%12);fbDirty=true;if(!fbI){fbDet.style.display='none';return}fbDet.style.display='';if(fbDet.open)fbFill()};fbDet.addEventListener('toggle',()=>{if(fbDet.open&&fbDirty)fbFill()});m.appendChild(fbDet);
  /* libro: acordes y arpegios por tónica */
  const bookCh={},bookAr={};let bcTot=0,bcHit=0,baTot=0,baHit=0;const allV={};
  if(ch){ch.open.forEach(o=>{const pcs=o.notes.map(x=>(TUN[x[0]]+x[1])%12),t=o.t!==undefined?o.t:fitBase(base,pcs);if(t!==null)(bookCh[t]=bookCh[t]||[]).push(o.notes)});
@@ -2206,7 +2277,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   const arps=[];ba.forEach(a=>arps.push({seq:a,k:'book'}));B.slice(0,48).forEach(b=>{if(!bAsig.has(sig(b)))arps.push({seq:b,k:'alg'})});
   const ah=el_('div');arBox.appendChild(ah);paged(arBox,ah,arps,(a)=>{const i=ah.childNodes.length;const seq=a.seq;const vis=seq.filter(x=>x[3]!==2);const c=el_('div',{class:'card arp'+(a.k==='alg'?' alg':'')});const A=el_('div',{class:'a'}),Bd=el_('div',{class:'b'});
    const bx=boxSVG(vis,i);A.appendChild(bx.svg);const st=staffSVG(seq);Bd.appendChild(st);Bd.appendChild(tabSVG(vis));if(a.k==='alg')A.appendChild(el_('span',{class:'tag'},'algoritmo'));c.appendChild(A);c.appendChild(Bd);
-   c.addEventListener('click',()=>{playArp(seq,bx.dots);const ne=seq.map((_,k)=>st.__notes[k].el);let pos=0;seq.forEach((q,k)=>{setTimeout(()=>flash(ne[k],Math.max(160,q[2]*0.13*900)),pos*0.13*1000);pos+=q[2]})});ah.appendChild(c)},12);dsUpdate(P)}
+   c.addEventListener('click',()=>{playArp(seq,bx.dots);const ne=seq.map((_,k)=>st.__notes[k].el);let pos=0;seq.forEach((q,k)=>{setTimeout(()=>flash(ne[k],Math.max(160,q[2]*0.13*900)),pos*0.13*1000);pos+=q[2]})});ah.appendChild(c)},12);dsUpdate(P);fbUpdate(P)}
  draw();
  if(wantPcs&&wantPcs.length===base.pcs.length){const t=[...Array(12).keys()].find(t=>base.pcs.every(p=>wantPcs.includes((p+t)%12)));if(t)bts[t].click();if(t===undefined){fixed=wantPcs;rs.addEventListener('click',()=>{fixed=null})}}
  if(ch){m.appendChild(note(COV))}
