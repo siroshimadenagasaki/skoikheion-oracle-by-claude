@@ -2089,6 +2089,7 @@ function fbBuild(info,si){const sec=FB_DATA[si];let best=null;
   if(!best||ok>best.ok)best={ok,ev,oc}}
  return best}
 function fbRender(box,info,stt){
+ clearTimeout(stt.tm);stt.playing=false;
  const TUN=FB_TUN,SN=FB_SN,NS='http://www.w3.org/2000/svg',P=q=>TUN[q[0]]+q[1],same=(a,b)=>a&&b&&a[0]==b[0]&&a[1]==b[1];
  const mk=(p,t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;p.appendChild(e);return e};
  const hx=c=>[1,3,5].map(i=>parseInt(c.substr(i,2),16)),lerp=(a,b,u)=>'#'+hx(a).map((v,i)=>Math.round(v+(hx(b)[i]-v)*u).toString(16).padStart(2,'0')).join('');
@@ -2096,13 +2097,16 @@ function fbRender(box,info,stt){
  box.appendChild(el_('p',{class:'note'},info.src==='pdf'?'Del PDF «My fouxbourdon v6, cadena de retardos» (Franco Amarilla): descenso en cadena de retardos 7→6, transpuesto a esta tónica.':'Calculado: el mismo esqueleto del PDF (acordes de 3 voces en las mismas cuerdas) pero cada voz va al mismo GRADO de esta escala. No son digitaciones del PDF; son una propuesta.'));
  const bar=el_('div',{style:'display:flex;gap:10px;align-items:center;margin:6px 0'});bar.appendChild(el_('span',{class:'note',style:'margin:0'},'Secuencia: '));
  const sel=el_('select',{style:'height:30px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 8px'});
- FB_DATA.forEach((s,i)=>{const o=el_('option',{value:i},s.name);sel.appendChild(o)});sel.value=stt.sec;bar.appendChild(sel);box.appendChild(bar);
+ FB_DATA.forEach((s,i)=>{const o=el_('option',{value:i},s.name);sel.appendChild(o)});sel.value=stt.sec;bar.appendChild(sel);
+ const pbtn=el_('button',{class:'play',style:'font-size:12px;padding:2px 10px'},'▶ Escuchar'),tmp=el_('input',{type:'range',min:30,max:240,step:5,'aria-label':'Tempo'}),tl=el_('span',{class:'note',style:'margin:0;min-width:70px'});tmp.value=stt.bpm||60;
+ const setT=()=>{stt.bpm=+tmp.value;tl.textContent='♩ '+tmp.value};tmp.oninput=setT;setT();bar.appendChild(pbtn);bar.appendChild(tmp);bar.appendChild(tl);box.appendChild(bar);
  const stEl=el_('div',{style:'font-size:14px;margin:0 0 6px'}),maps=el_('div');box.appendChild(stEl);box.appendChild(maps);
  const lg=el_('div',{class:'note',style:'margin-top:10px'});lg.innerHTML='Cada acorde tiene su color y su número (1, 2, 3…). <b style="color:#378ADD">Celeste</b> (sin número) = nota a la que llega la voz que se mueve. Cápsula partida: la misma nota, celeste (llega) y color del acorde siguiente. El último acorde de cada diapasón se repite al inicio del siguiente (mismas notas, otra posición).';box.appendChild(lg);
  box.appendChild(el_('p',{class:'note'},'Retardos: en la voz superior o media 9-8, 7-6, 4-3; en el bajo 2-3, 4-5 (no 7-8) — comentario de Franco Amarilla en el PDF. Las notas largas son inferidas, no vienen del PDF.'));
- function load(){stt.sec=+sel.value;const B=fbBuild(info,stt.sec),ev=B.ev;maps.innerHTML='';
+ const reg={};let evl=[];
+ function load(){stop();stt.sec=+sel.value;const B=fbBuild(info,stt.sec),ev=B.ev;evl=ev;for(const k in reg)delete reg[k];maps.innerHTML='';
   /* acordes = eventos con >=2 notas; mv = nota suelta siguiente; gap = faltan eventos fuera del diapasón */
-  const C=[];ev.forEach((e,i)=>{if(!e||e.length<2)return;const nx=ev[i+1],mv=nx&&nx.length==1?nx[0]:null,pv=ev[i-1],gap=i>0&&!pv;C.push({n:e,mv,gap,key:[...new Set(e.map(q=>q[0]))].sort().join('')})});
+  const C=[];ev.forEach((e,i)=>{if(!e||e.length<2)return;const nx=ev[i+1],mv=nx&&nx.length==1?nx[0]:null,pv=ev[i-1],gap=i>0&&!pv;C.push({evi:i,n:e,mv,gap,key:[...new Set(e.map(q=>q[0]))].sort().join('')})});
   const drop=ev.filter(e=>!e).length;
   if(C.length<2){maps.appendChild(el_('p',{class:'note'},'Con esta tónica casi nada entra en el diapasón (trastes 0–'+FB_MAXF+').'));stEl.textContent='';return}
   const N=C.length,step=(a,b)=>{const x=a.n.map(P).sort((u,v)=>u-v),y=b.n.map(P).sort((u,v)=>u-v);return x.length==y.length&&x.every((v,k)=>Math.abs(v-y[k])<=3)};
@@ -2136,11 +2140,17 @@ function fbRender(box,info,stt){
     if(nx){const a=[...g.n].sort((p,q)=>P(p)-P(q)),b=[...nx.n].sort((p,q)=>P(p)-P(q));
      if(a.length==b.length)a.forEach((q,m)=>{if(q===o)return;const r=b[m];if(Math.abs(P(q)-P(r))<=3&&!same(q,r))mk(svg,'line',{x1:cx(q),y1:cy(q),x2:cx(r),y2:cy(r),stroke:yc(i),'stroke-width':2.5,'stroke-linecap':'round'})});
      if(g.mv){const r=nx.n.find(q=>P(q)==P(g.mv));if(r&&!same(r,g.mv))mk(svg,'line',{x1:cx(g.mv),y1:cy(g.mv),x2:cx(r),y2:cy(r),stroke:bc(i),'stroke-width':2,'stroke-dasharray':'4 3'});if(r&&same(r,g.mv))caps.add(k)}}});
-   const dot=(q,c,t)=>{mk(svg,'circle',{cx:cx(q),cy:cy(q),r:R,fill:c,stroke:'var(--ink)','stroke-width':.8});if(t)mk(svg,'text',{x:cx(q),y:cy(q)+4,'text-anchor':'middle','font-size':12,'font-weight':500,fill:tx(c)},t)};
-   const cap=(q,cl,cr,t2)=>{const x=cx(q),y=cy(q),a='stroke:var(--ink);stroke-width:.8';mk(svg,'path',{d:'M'+x+' '+(y-R)+'L'+(x-5)+' '+(y-R)+'A'+R+' '+R+' 0 0 0 '+(x-5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cl,style:a});mk(svg,'path',{d:'M'+x+' '+(y-R)+'L'+(x+5)+' '+(y-R)+'A'+R+' '+R+' 0 0 1 '+(x+5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cr,style:a});mk(svg,'text',{x:x-8,y:y+4,'text-anchor':'middle','font-size':11,'font-weight':500,fill:tx(cl)},t2)};
-   L.forEach((g,k)=>{g.n.forEach(q=>{const pm=k>0&&L[k-1].mv&&same(q,L[k-1].mv)&&caps.has(k-1);if(pm)return;dot(q,yc(g.i),g.i+1)})});
-   L.forEach((g,k)=>{if(!g.mv)return;if(caps.has(k))cap(g.mv,yc(L[k+1].i),bc(g.i),L[k+1].i+1);else dot(g.mv,bc(g.i),'')})});
+   const rg=(k,e)=>{(reg[k]=reg[k]||[]).push(e)};const dot=(q,c,t,key)=>{const ce=mk(svg,'circle',{cx:cx(q),cy:cy(q),r:R,fill:c,stroke:'var(--ink)','stroke-width':.8});rg(key,ce);if(t)mk(svg,'text',{x:cx(q),y:cy(q)+4,'text-anchor':'middle','font-size':12,'font-weight':500,fill:tx(c)},t)};
+   const cap=(q,cl,cr,t2,k1,k2)=>{const x=cx(q),y=cy(q),a='stroke:var(--ink);stroke-width:.8';const p1=mk(svg,'path',{d:'M'+x+' '+(y-R)+'L'+(x-5)+' '+(y-R)+'A'+R+' '+R+' 0 0 0 '+(x-5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cl,style:a}),p2=mk(svg,'path',{d:'M'+x+' '+(y-R)+'L'+(x+5)+' '+(y-R)+'A'+R+' '+R+' 0 0 1 '+(x+5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cr,style:a});rg(k1,p1);rg(k2,p2);mk(svg,'text',{x:x-8,y:y+4,'text-anchor':'middle','font-size':11,'font-weight':500,fill:tx(cl)},t2)};
+   L.forEach((g,k)=>{g.n.forEach(q=>{const pm=k>0&&L[k-1].mv&&same(q,L[k-1].mv)&&caps.has(k-1);if(pm)return;dot(q,yc(g.i),g.i+1,C[g.i].evi)})});
+   L.forEach((g,k)=>{if(!g.mv)return;if(caps.has(k))cap(g.mv,yc(L[k+1].i),bc(g.i),L[k+1].i+1,C[L[k+1].i].evi,C[g.i].evi+1);else dot(g.mv,bc(g.i),'',C[g.i].evi+1)})});
   stEl.textContent=N+' acordes · '+groups.length+(groups.length==1?' set de cuerdas':' sets de cuerdas')+' · trastes '+f0+'–'+f1+(drop?' · '+drop+(drop==1?' evento queda':' eventos quedan')+' fuera del diapasón (trastes 0–'+FB_MAXF+') con esta tónica':'')}
+ function hit(k,on){(reg[k]||[]).forEach(e=>{if(e.tagName==='circle')e.setAttribute('r',on?R0+3:R0);e.style.strokeWidth=on?'3':''})}
+ const R0=11;let cur=-1;
+ function stop(){clearTimeout(stt.tm);stt.playing=false;if(cur>=0)hit(cur,false);cur=-1;pbtn.textContent='▶ Escuchar'}
+ function step(k){if(cur>=0)hit(cur,false);cur=-1;while(k<evl.length&&!evl[k])k++;if(k>=evl.length||!stt.playing){stop();return}
+  evl[k].forEach((q,j)=>pluck(FB_TUN[q[0]]+q[1],j*0.012,0.8));cur=k;hit(k,true);stt.tm=setTimeout(()=>step(k+1),60000/stt.bpm)}
+ pbtn.onclick=()=>{if(stt.playing){stop();return}stt.playing=true;pbtn.textContent='⏹ Detener';step(0)};
  sel.onchange=load;load()}
 
 function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=baseFor(code),n=e['pitch-classes'].length;setRolesFrom(base);
