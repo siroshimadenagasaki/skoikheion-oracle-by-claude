@@ -23,6 +23,7 @@ th{font-weight:500;color:var(--mut);font-size:13px}
 .c1{color:var(--r1)}.c3{color:var(--r3)}.c5{color:var(--r5)}
 .row{display:flex;flex-wrap:wrap;gap:14px}
 button.play{border:1px solid var(--ink);background:transparent;color:var(--ink);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+button.play.on{background:var(--ink);color:var(--card)}
 button.play:hover{background:var(--ink);color:var(--bg)}
 .scroll{overflow-x:auto}
 svg text{font-family:inherit}
@@ -2022,8 +2023,14 @@ let DEGPLAY=null;const DEG_RX=/(?<![A-Za-z])(VII|VI|IV|V|III|II|I)([b#]?)(?![A-Z
 function degCell(td,txt){td.textContent='';let last=0;const R=SK.ROMAN_DEGREES;for(const mm of String(txt).matchAll(DEG_RX)){const n=R.indexOf(mm[0]);if(mm.index>last)td.appendChild(document.createTextNode(txt.slice(last,mm.index)));
   if(n<0||!DEGPLAY){td.appendChild(document.createTextNode(mm[0]))}else{const sp=el_('span',{class:'dg',title:'Escuchar este grado: el set sobre el bajo C'},mm[0]);sp.onclick=ev=>{ev.stopPropagation();sp.classList.add('on');setTimeout(()=>sp.classList.remove('on'),1600);DEGPLAY(n)};td.appendChild(sp)}last=mm.index+mm[0].length}
  if(last<txt.length)td.appendChild(document.createTextNode(txt.slice(last)))}
+function algPop(title,lines){const ov=el_('div',{style:'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:99;display:flex;align-items:center;justify-content:center;padding:16px'});
+ const box=el_('div',{style:'background:var(--card);color:var(--ink);border:1px solid var(--ink);border-radius:10px;padding:14px 16px;max-width:440px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)'});
+ box.appendChild(el_('b',null,title));lines.forEach(l=>{const q=el_('div',{style:'margin-top:6px'});const k=el_('span',{style:'color:var(--mut)'},l[0]+': ');q.appendChild(k);q.appendChild(document.createTextNode(l[1]));box.appendChild(q)});
+ box.appendChild(el_('div',{style:'margin-top:8px;color:var(--mut);font-size:.85em'},'Es una sugerencia del algoritmo: el libro no trae este dato (o no entendí su lógica).'));
+ const x=el_('button',{class:'play',style:'margin-top:10px'},'Cerrar');const close=()=>ov.remove();x.onclick=close;ov.onclick=ev=>{if(ev.target===ov)close()};box.appendChild(x);ov.appendChild(box);document.body.appendChild(ov)}
+const starBtn=(title,lines)=>{const b=el_('button',{class:'play',title:'Sugerencia del algoritmo',style:'padding:0 8px;border-color:#7b3fa0;color:#7b3fa0;font-weight:700'},'*');b.onclick=()=>algPop(title,lines);return b};
 function addTbl(m,head,rows,opts={}){const t=el_('table');const hr=el_('tr');head.forEach(x=>hr.appendChild(el_('th',null,x)));t.appendChild(hr);
- rows.forEach(r=>{const tr=el_('tr');r.cells.forEach((x,i)=>{const td=el_('td',null,String(x));if(opts.left&&opts.left.includes(i))td.className='l';if(opts.deg&&opts.deg.includes(i))degCell(td,String(x));tr.appendChild(td)});
+ rows.forEach(r=>{const tr=el_('tr');r.cells.forEach((x,i)=>{const nd=x&&x.nodeType,td=el_('td',null,nd?'':String(x));if(nd)td.appendChild(x);if(opts.left&&opts.left.includes(i))td.className='l';if(opts.deg&&opts.deg.includes(i))degCell(td,String(x));tr.appendChild(td)});
   if(r.kind==='alg')tr.classList.add('alg');if(r.kind==='flag'){tr.lastChild.classList.add('flag')}if(r.title)tr.title=r.title;t.appendChild(tr)});
  const w=el_('div',{class:'card scroll'});w.appendChild(t);m.appendChild(w)}
 function bookSetOf(ov,n=3){const map={};if(!ov)return map;ov.cells.filter(c=>c.c===0).forEach(lab=>{const row=ov.cells.filter(c=>c.r===lab.r&&c.c>0).sort((a,b)=>a.c-b.c);const k=row.findIndex(c=>/^\d{1,2}-[zZ]?\d+B?$/.test(c.t.trim()));
@@ -2196,16 +2203,37 @@ function ivSVG(dy,label){const NS='http://www.w3.org/2000/svg',fr=dy.flatMap(x=>
    const p1=mk('path',{d:'M'+x+' '+(y-R)+'L'+(x-5)+' '+(y-R)+'A'+R+' '+R+' 0 0 0 '+(x-5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cu,style:st}),p2=mk('path',{d:'M'+x+' '+(y-R)+'L'+(x+5)+' '+(y-R)+'A'+R+' '+R+' 0 0 1 '+(x+5)+' '+(y+R)+'L'+x+' '+(y+R)+'Z',fill:cl,style:st});
    mk('text',{x:x-8,y:y+4,'text-anchor':'middle','font-size':10,'font-weight':500,fill:tc(cu)},up[0]+1);mk('text',{x:x+8,y:y+4,'text-anchor':'middle','font-size':10,'font-weight':500,fill:tc(cl)},lo[0]+1);refs[up[0]].push(p1);refs[lo[0]].push(p2)}});
  return {svg,refs}}
+/* pentagrama + tablatura de una fila de dyads (dos notas apiladas, como en el libro pp. 825-826); dy[k]=[[cuerdaGrave,traste],[cuerdaAguda,traste]] con cuerda 0=E grave */
+function ivScore(dy){
+ const sp=8,ux=27,left=78,top=62,yb=top+4*sp,m=dy.length,W=left+Math.max(m,16)*ux+30,tt=yb+54,tr=11,H=tt+5*tr+16;
+ const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,width:'100%',role:'img','aria-label':'Pentagrama y tablatura de la fila'});
+ const Y=i=>yb-(i-30)*sp/2,ink='var(--ink)',mus='"Noto Music","Bravura Text","Apple Symbols","Segoe UI Symbol",FreeSerif,serif';
+ for(let i=0;i<5;i++)svg.appendChild(el('line',{x1:6,x2:W-8,y1:top+i*sp,y2:top+i*sp,stroke:ink,'stroke-width':1}));
+ svg.appendChild(el('line',{x1:6,x2:6,y1:top,y2:yb,stroke:ink,'stroke-width':1}));svg.appendChild(el('line',{x1:W-8,x2:W-8,y1:top,y2:yb,stroke:ink,'stroke-width':2.5}));
+ svg.appendChild(el('text',{x:10,y:yb-sp*0.35,'font-size':54,fill:ink,'font-family':mus},'\u{1D11E}'));svg.appendChild(el('text',{x:30,y:yb+22,'font-size':13,'text-anchor':'middle',fill:ink},'8'));
+ for(let i=0;i<6;i++)svg.appendChild(el('line',{x1:6,x2:W-8,y1:tt+i*tr,y2:tt+i*tr,stroke:ink,'stroke-width':.8,opacity:.7}));
+ 'TAB'.split('').forEach((c,i)=>svg.appendChild(el('text',{x:16,y:tt+14+i*15,'font-size':13,'font-weight':700,fill:ink},c)));
+ const seen=new Set(),G=[];
+ dy.forEach((d,k)=>{const x=left+8+k*ux,pts=d.map(([si,f])=>{const mi=TUN[si]+f+12,pc=mi%12,[l,acc]=PC2[pc],idx=(Math.floor(mi/12)-1)*7+l;return {si,f,idx,acc,y:Y(idx),x}});
+  pts.forEach(q=>{const ls=[];if(q.idx<=28)for(let i=q.idx%2===0?q.idx:q.idx+1;i<=28;i+=2)ls.push(i);if(q.idx>=40)for(let i=40;i<=q.idx;i+=2)ls.push(i);ls.forEach(i=>svg.appendChild(el('line',{x1:x-9,x2:x+9,y1:Y(i),y2:Y(i),stroke:ink,'stroke-width':1})))});
+  pts.forEach((q,j)=>{if(q.acc&&!seen.has(q.idx)){svg.appendChild(el('text',{x:x-17-(j&&Math.abs(pts[1].idx-pts[0].idx)<3?9:0),y:q.y+5,'font-size':16,fill:ink,'font-family':mus},'\u266F'))}seen.add(q.idx)});
+  d.forEach(([si,f])=>{const y=tt+(5-si)*tr;svg.appendChild(el('rect',{x:x-6,y:y-6,width:12,height:12,fill:'var(--card)'}));svg.appendChild(el('text',{x,y:y+4,'text-anchor':'middle','font-size':11,fill:ink},String(f)))});
+  G.push(pts)});
+ for(let a=0;a<G.length;a+=4){const g=G.slice(a,a+4),top2=Math.min(...g.map(p=>Math.min(p[0].y,p[1].y)))-28;
+  g.forEach(p=>{const sx=p[0].x+4.6;svg.appendChild(el('line',{x1:sx,x2:sx,y1:Math.max(p[0].y,p[1].y),y2:top2,stroke:ink,'stroke-width':1.3}))});
+  if(g.length>1){const x1=g[0][0].x+4.6,x2=g[g.length-1][0].x+4.6;[0,5.6].forEach(o=>svg.appendChild(el('line',{x1:x1-.6,x2:x2+.6,y1:top2+o,y2:top2+o,stroke:ink,'stroke-width':3.6})))}}
+ G.forEach(pts=>pts.forEach(q=>svg.appendChild(el('ellipse',{cx:q.x,cy:q.y,rx:5.6,ry:4,transform:`rotate(-20 ${q.x} ${q.y})`,fill:ink,stroke:ink,'stroke-width':1.4}))));
+ return svg}
 function ivRender(box,info){
  box.appendChild(el_('p',{class:'note'},info.src==='pdf'?'Del libro (pp. 825–826, set 7-35 diatónico, «Escalas por intervalos»): la voz grave sube de grado en grado y la aguda va siempre a la misma distancia por grados; dos filas por intervalo (posición baja y posición alta). Transpuesto a esta tónica.':'Calculado con la misma referencia: mismas cuerdas y mismos pares de voces que la p. 825–826, pero cada voz va al mismo GRADO de esta escala. No son digitaciones del libro; son una propuesta.'));
- const lg=el_('div',{class:'note',style:'margin:6px 0'});lg.innerHTML='Cada dyad = dos puntos con el mismo número unidos por una línea. <b style="color:#185FA5">Azul</b> = nota grave, <b style="color:#D85A30">naranja</b> = nota aguda; de claro (primero) a oscuro (último). Cápsula partida: la misma nota hace de aguda de un dyad (izquierda) y de grave de otro (derecha).';box.appendChild(lg);
+ const lg=el_('div',{class:'note',style:'margin:6px 0'});lg.innerHTML='Cada dyad = dos puntos con el mismo número unidos por una línea. <b style="color:#185FA5">Azul</b> = nota grave, <b style="color:#D85A30">naranja</b> = nota aguda; de claro (primero) a oscuro (último). Cápsula partida: la misma nota hace de aguda de un dyad (izquierda) y de grave de otro (derecha). Debajo de cada diapasón: partitura (guitarra, escrita una octava arriba) y tablatura, con los dyads como dos notas apiladas, como en el libro.';box.appendChild(lg);
  let cur=null,shown=0;
  IV_DATA.forEach(row=>{const dy=ivBuild(info,row);if(dy.length<4)return;shown++;
   if(cur!==row.name){cur=row.name;box.appendChild(el_('h4',{style:'margin:16px 0 2px'},row.name+' ('+(row.deg+1)+'ª por grados)'))}
   const fr=dy.flatMap(x=>[x[0][1],x[1][1]]),h=el_('div',{style:'display:flex;align-items:center;gap:10px;margin:8px 0 2px'});
   h.appendChild(el_('span',{class:'note',style:'margin:0'},'Fila '+row.row+' · '+dy.length+' dyads · trastes '+Math.min(...fr)+'–'+Math.max(...fr)+(dy.length<row.dy.length?' · '+(row.dy.length-dy.length)+' no entran en el diapasón':'')));
   const pb=el_('button',{class:'play',style:'font-size:12px;padding:2px 10px'},'▶');h.appendChild(pb);box.appendChild(h);
-  const r=ivSVG(dy,row.name+' fila '+row.row+': '+dy.length+' dyads numerados');box.appendChild(r.svg);pb.onclick=()=>dsPlay(dy,r.refs)});
+  const r=ivSVG(dy,row.name+' fila '+row.row+': '+dy.length+' dyads numerados');box.appendChild(r.svg);box.appendChild(ivScore(dy));pb.onclick=()=>dsPlay(dy,r.refs)});
  if(!shown)box.appendChild(el_('p',{class:'note'},'Con esta tónica no entra ninguna fila en el diapasón.'))}
 /* ===== Posiciones (vertical / horizontal con dedos) y mapa de escalas de acordes por cuartas ===== */
 const PS_MAXF=22,PS_ROM=['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI','XXII','XXIII','XXIV'];
@@ -2277,26 +2305,41 @@ function psRender(box,P){box.innerHTML='';
  if(!hz.length){box.appendChild(el_('p',{class:'note'},'Con este set no se arma un recorrido horizontal (cada cuerda necesita un tramo de al menos 2 notas dentro de 6 trastes).'))}
  else{box.appendChild(el_('p',{class:'note'},'Del libro (p. 824, set 7-35): se sube por el diapasón y cada cuerda toma un tramo de tonos enteros (máximo 4 notas, hasta 6 trastes); el cambio de cuerda cae en el semitono. En los tramos de 4 notas la última se alcanza con slide (barra) con el mismo dedo de la tercera. Empieza en cada inicio de tramo, por eso hay pocos recorridos (en el diatónico, 2). Se toca de grave a agudo.'));
   hz.forEach((p,i)=>psBlock(box,'Recorrido '+(i+1)+' (empieza en traste '+p.f0+')',p,true))}}
-/* ---------- mapa de escalas de acordes por cuartas (p. 827) ---------- */
-function q4Info(P){if(P.length!==7)return null;const S=[...P].sort((a,b)=>a-b);const d=S.map((x,i)=>(S[(i+3)%7]-x+12)%12);return d.every(x=>x>=4&&x<=6)?{S,d}:null}
-function q4Stacks(P){const inf=q4Info(P);if(!inf)return null;const {S}=inf,pit=psPitches(P),out=[];
- for(let f=1;f<=13;f++){const pc=(TUN[0]+f)%12,i0=S.indexOf(pc);if(i0<0)continue;const frets=[f];let idx=i0,ok=true;
-  for(let k=1;k<6;k++){const a=S[idx%7],b=S[(idx+3)%7],d=(b-a+12)%12,iv=TUN[k]-TUN[k-1];const fk=frets[k-1]+d-iv;if(fk<0||fk>PS_MAXF){ok=false;break}frets.push(fk);idx=(idx+3)%7}
-  if(ok&&Math.max(...frets)-Math.min(...frets)<=4)out.push({f0:f,frets})}return out.length?out:null}
-function q4Render(box,P){box.innerHTML='';const st=q4Stacks(P);if(!st){box.appendChild(el_('p',{class:'note'},'Sin pilas de cuartas para este set.'));return}
- box.appendChild(el_('p',{class:'note'},'Del libro (p. 827, set 7-35): cada pila es una cadena de cuartas del set (de una nota a la que está tres grados arriba) a lo largo de las 6 cuerdas; hay una por cada nota del set sobre la cuerda 6. Un segmento vertical es una cuarta entre cuerdas vecinas en el mismo traste; una diagonal es la misma cuarta con un traste de corrimiento (en el diatónico, la cuarta aumentada fa–si y el paso entre las cuerdas 3 y 2; en menores aparece también la cuarta disminuida). Números a la izquierda = cuerdas; romanos = trastes.'));
- const NS='http://www.w3.org/2000/svg',all=st.flatMap(s=>s.frets),hi=Math.max(...all),f1=Math.max(hi+1,12),W=680,L=30,Rr=10,T=14,SP=22,cw=Math.min(40,(W-L-Rr)/f1),X=f=>L+(f-.5)*cw,H=T+5*SP+30;
- const e=(t,a,c)=>{const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);if(c!==undefined)x.textContent=c;return x};
- const svg=e('svg',{viewBox:`0 0 ${W} ${H}`,width:'100%',role:'img','aria-label':'Mapa de escalas de acordes por cuartas'}),Y=si=>T+(5-si)*SP;
- for(let s=0;s<6;s++){svg.appendChild(e('line',{x1:L,x2:L+f1*cw,y1:Y(s),y2:Y(s),stroke:'var(--ink)','stroke-width':1}));svg.appendChild(e('text',{x:8,y:Y(s)+4,'font-size':10,fill:'var(--mut)'},String(6-s)))}
- for(let k=0;k<=f1;k++)svg.appendChild(e('line',{x1:L+k*cw,x2:L+k*cw,y1:Y(5),y2:Y(0),stroke:'var(--ink)','stroke-width':k===0?3:1,opacity:k===0?1:.8}));
- for(let f=1;f<=f1;f++)svg.appendChild(e('text',{x:X(f),y:Y(0)+20,'text-anchor':'middle','font-size':f>=10?9:10,fill:'var(--mut)'},PS_ROM[f-1]||String(f)));
- const dots=[];
- st.forEach(s=>{for(let k=1;k<6;k++)svg.appendChild(e('line',{x1:X(s.frets[k-1]),y1:Y(k-1),x2:X(s.frets[k]),y2:Y(k),stroke:'var(--ink)','stroke-width':4,'stroke-linecap':'round'}))});
- st.forEach((s,si)=>{s.dots=s.frets.map((f,k)=>{const c=e('circle',{cx:X(f),cy:Y(k),r:8,fill:'var(--ink)',stroke:'var(--card)','stroke-width':1.5});svg.appendChild(c);return c})});
- box.appendChild(svg);
- const pb=el_('button',{class:'play',style:'margin-top:8px'},'▶ Escuchar las pilas (de grave a agudo)');box.appendChild(pb);
- pb.onclick=()=>{let t=0;st.forEach(s=>{s.frets.forEach((f,k)=>{pluck(midi(k,f),t+k*0.12,0.85);const d=s.dots[k];setTimeout(()=>{d.setAttribute('fill','#c0392b');d.setAttribute('r',11);setTimeout(()=>{d.setAttribute('fill','var(--ink)');d.setAttribute('r',8)},330)},(t+k*0.12)*1000)});t+=1.1})}}
+/* ---------- mapa de escalas de acordes por intervalos (cuartas = p. 827 del libro; el resto lo calcula el algoritmo) ---------- */
+const IVN=m=>m<2.5?'segundas':m<4.5?'terceras':m<6.5?'cuartas':m<7.6?'quintas':m<9.5?'sextas':'séptimas';
+/* pila: de una nota a la que está k grados arriba en el set, una cuerda cada g cuerdas, L notas; todo dentro de 4 trastes */
+function ivStacksK(P,k,g,L){const S=[...P].sort((a,b)=>a-b),n=S.length,out=[];
+ for(let s0=0;s0+g*(L-1)<=5;s0++)for(let f=1;f<=13;f++){const i0=S.indexOf((TUN[s0]+f)%12);if(i0<0)continue;const fr=[f],ss=[s0];let idx=i0,ok=true;
+  for(let j=1;j<L;j++){const a=S[idx%n],b=S[(idx+k)%n],d=(b-a+12)%12,iv=TUN[s0+g*j]-TUN[s0+g*(j-1)],fk=fr[j-1]+d-iv;if(fk<0||fk>PS_MAXF){ok=false;break}fr.push(fk);ss.push(s0+g*j);idx=(idx+k)%n}
+  if(ok&&Math.max(...fr)-Math.min(...fr)<=4)out.push({frets:fr,strs:ss,pc:S[i0]})}
+ return out}
+function ivKinds(P){const n=P.length;if(n<5||n>9)return {kinds:[],no:[]};const S=[...P].sort((a,b)=>a-b),kinds=[],no=[];
+ for(let k=2;k<=n-1;k++){const d=S.map((x,i)=>(S[(i+k)%n]-x+12)%12),mean=d.reduce((a,b)=>a+b,0)/n,name=IVN(mean),sizes=[...new Set(d)].sort((a,b)=>a-b);
+  const g=mean<=6.5?1:2,Ls=g===1?[6,5,4]:[3];let got=null;
+  for(const L of Ls){const st=ivStacksK(P,k,g,L),nS=g===1?(6-L+1):2,cov=new Set(st.map(x=>x.strs[0]+':'+x.pc)).size/(n*nS);if(st.length&&cov>=0.5){got={k,g,L,name,sizes,st,cov};break}}
+  if(got)kinds.push(got);else no.push({k,name,sizes})}
+ return {kinds,no}}
+function q4Render(box,P){box.innerHTML='';const {kinds,no}=ivKinds(P);if(!kinds.length){box.appendChild(el_('p',{class:'note'},'Sin pilas por intervalos para este set.'));return}
+ const NS='http://www.w3.org/2000/svg',e=(t,a,c)=>{const x=document.createElementNS(NS,t);for(const k in a)x.setAttribute(k,a[k]);if(c!==undefined)x.textContent=c;return x};
+ const bar=el_('div',{style:'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px'}),info=el_('p',{class:'note'}),host=el_('div'),foot=el_('p',{class:'note'});
+ box.appendChild(bar);box.appendChild(info);box.appendChild(host);
+ const lab=K=>K.name.charAt(0).toUpperCase()+K.name.slice(1)+' · '+K.k+' grados'+(K.g===2?' · saltando cuerda':(K.L<6?' · '+K.L+' cuerdas':''));
+ const show=K=>{host.innerHTML='';[...bar.children].forEach((b,i)=>b.classList.toggle('on',kinds[i]===K));
+  const st=K.st,sz=K.sizes.join(' y ')+' semitonos';
+  info.textContent=(K.k===3&&K.g===1&&K.L===6&&P.length===7?'Del libro (p. 827, set 7-35): cada':'Cada')+' pila es una cadena de '+K.name+' del set (de una nota a la que está '+K.k+' grados arriba; '+sz+') '+(K.g===2?'sobre cuerdas alternadas (1-3-5 o 2-4-6)':'sobre '+K.L+' cuerdas vecinas')+', todo dentro de 4 trastes. Hay una por cada nota del set que la permite ('+st.length+' pilas). Segmento vertical = mismo traste; diagonal = corrimiento de trastes. Números a la izquierda = cuerdas; romanos = trastes.'+(K.k===3&&K.g===1&&K.L===6&&P.length===7?'':' Calculado por el algoritmo (no está en el libro).');
+  const all=st.flatMap(s=>s.frets),hi=Math.max(...all),f1=Math.max(hi+1,12),W=680,L0=30,Rr=10,T=14,SP=22,cw=Math.min(40,(W-L0-Rr)/f1),X=f=>L0+(f-.5)*cw,H=T+5*SP+30,Y=si=>T+(5-si)*SP;
+  const svg=e('svg',{viewBox:`0 0 ${W} ${H}`,width:'100%',role:'img','aria-label':'Mapa de escalas de acordes por intervalos: '+K.name});
+  for(let s=0;s<6;s++){svg.appendChild(e('line',{x1:L0,x2:L0+f1*cw,y1:Y(s),y2:Y(s),stroke:'var(--ink)','stroke-width':1}));svg.appendChild(e('text',{x:8,y:Y(s)+4,'font-size':10,fill:'var(--mut)'},String(6-s)))}
+  for(let q=0;q<=f1;q++)svg.appendChild(e('line',{x1:L0+q*cw,x2:L0+q*cw,y1:Y(5),y2:Y(0),stroke:'var(--ink)','stroke-width':q===0?3:1,opacity:q===0?1:.8}));
+  for(let f=1;f<=f1;f++)svg.appendChild(e('text',{x:X(f),y:Y(0)+20,'text-anchor':'middle','font-size':f>=10?9:10,fill:'var(--mut)'},PS_ROM[f-1]||String(f)));
+  st.forEach(s=>{for(let q=1;q<s.frets.length;q++)svg.appendChild(e('line',{x1:X(s.frets[q-1]),y1:Y(s.strs[q-1]),x2:X(s.frets[q]),y2:Y(s.strs[q]),stroke:'var(--ink)','stroke-width':4,'stroke-linecap':'round'}))});
+  st.forEach(s=>{s.dots=s.frets.map((f,q)=>{const c=e('circle',{cx:X(f),cy:Y(s.strs[q]),r:8,fill:'var(--ink)',stroke:'var(--card)','stroke-width':1.5});svg.appendChild(c);return c})});
+  host.appendChild(svg);
+  const pb=el_('button',{class:'play',style:'margin-top:8px'},'▶ Escuchar las pilas (de grave a agudo)');host.appendChild(pb);
+  pb.onclick=()=>{let t=0;st.forEach(s=>{s.frets.forEach((f,q)=>{pluck(midi(s.strs[q],f),t+q*0.12,0.85);const d=s.dots[q];setTimeout(()=>{d.setAttribute('fill','#c0392b');d.setAttribute('r',11);setTimeout(()=>{d.setAttribute('fill','var(--ink)');d.setAttribute('r',8)},330)},(t+q*0.12)*1000)});t+=1.1})}};
+ kinds.forEach(K=>{const b=el_('button',{class:'play'},lab(K));b.onclick=()=>show(K);bar.appendChild(b)});
+ foot.textContent=(no.length?'No viables en este set (la pila se corre 1–3 trastes por cuerda y sale de la caja de 4 trastes): '+no.map(x=>x.name+' ('+x.k+' grados)').join(', ')+'. ':'')+'Las cuerdas vecinas están a 4–5 semitonos: una pila pareja solo sale con intervalos de ~5 (cuartas) en cuerdas vecinas, o de ~9–11 (sextas, séptimas) saltando una cuerda; terceras y quintas se corren 1–2 trastes por cuerda.';
+ box.appendChild(foot);show(kinds.find(K=>K.g===1&&K.L===6)||kinds[0])}
 
 const FAM_MODES={Mayor:[[0,2,4,5,7,9,11],[0,2,4,6,7,9,11],[0,2,4,7,8,9,11]],Menor:[[0,2,3,5,7,9,10],[0,2,3,5,7,8,10],[0,2,3,5,7,9,11]],Dominante:[[0,2,4,5,7,9,10],[0,2,4,6,7,9,10],[0,1,3,4,6,8,10],[0,2,4,7,8,9,10]],Frigia:[[0,1,3,5,7,8,10],[0,1,3,5,7,9,10],[0,1,4,5,7,8,10]],Locria:[[0,1,3,5,6,8,10],[0,2,3,5,6,8,10]]};
 function famFits(pcs){const n=new Set(pcs.map(x=>((x%12)+12)%12));if(n.size<3)return[];return Object.keys(FAM_MODES).filter(F=>{if(F==='Mayor'&&n.has(5)&&!n.has(4)&&!n.has(11))return false;return FAM_MODES[F].some(md=>[...n].every(x=>md.includes(x)))})}
@@ -2322,10 +2365,15 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
  /* modos */
  const modos=SK.generarModosDelSet(SK.CHORDS_DATA,base.pcs);const bkT=ch&&ch.tables;
  m.appendChild(h2('Modos'));
- const bm={};if(bkT&&bkT.modes){bkT.modes.cells.filter(c=>c.c===0).forEach((lab,i)=>{bm[i+1]=bkT.modes.cells.filter(c=>c.r===lab.r&&c.c>=2&&c.c<=n+1).map(c=>c.t.trim())})}
- addTbl(m,['Modo','Grado','Notas','Cifrado','Categoría','Forte','Solomon'].concat(ch?['Libro']:[]),modos.map(f=>{const bn=bm[f.modo];let kind='alg',vb='—';
-   if(ch&&bn&&bn.length){const bs=bn.map(deg2pc).sort((a,b)=>a-b).join(),cs=f.notas.split(' ').map(deg2pc).sort((a,b)=>a-b).join();if(bs===cs){kind='';vb='= '+bn.join(' ')}else{kind='flag';vb='libro: '+bn.join(' ')}}
-   const c=[f.modo,f.gradoLabel,f.notas,f.cifrado.plain,f.categoria||'—',f.forte_code||'—',f.solomon_code||'—'];if(ch)c.push(vb);return {cells:c,kind}}),{left:[3,4]});
+ const bkRows=[];if(ch&&bkT){const rowsOf=(tb,fn)=>{if(!tb)return;tb.cells.filter(c=>c.c===0).forEach(lab=>fn(tb.cells.filter(c=>c.r===lab.r).sort((a,b)=>a.c-b.c)))};
+  const cell=(row,c)=>((row.find(x=>x.c===c)||{}).t||'').replace(/\s+/g,' ').trim(),nts=row=>row.filter(c=>c.c>=2&&c.c<=n+1).map(c=>c.t.trim()).filter(Boolean);
+  rowsOf(bkT.modes,row=>{const nt=nts(row);if(nt.length)bkRows.push({lab:cell(row,0),name:cell(row,1),notes:nt,cif:cell(row,n+2)})});
+  if(!bkRows.length)rowsOf(bkT.overlay,row=>{const nm=cell(row,1),nt=nts(row);if(nm&&nt.length&&nt.every(t=>deg2pc(t.split('/')[0])!==null))bkRows.push({lab:cell(row,0),name:nm,notes:nt.slice().sort((a,b)=>deg2pc(a.split('/')[0])-deg2pc(b.split('/')[0])),cif:cell(row,n+2)})})}
+ const keyOf=nt=>nt.map(t=>deg2pc(t.split('/')[0].trim())).filter(x=>x!==null).sort((a,b)=>a-b).join();
+ const sugg=nt=>{const am=modos.find(f=>keyOf(f.notas.split(' '))===keyOf(nt)),fam=famFits(nt.map(t=>deg2pc(t.split('/')[0].trim())).filter(x=>x!==null));return [['Notas',nt.join(' ')],am?['Cifrado (algoritmo)',am.cifrado.plain]:null,am&&am.categoria?['Categoría (algoritmo)',am.categoria]:null,['Familias donde caben las notas',fam.length?fam.join(', '):'ninguna']].filter(Boolean)};
+ if(!bkRows.length){addTbl(m,['Modo','Grado','Notas','Cifrado','Categoría','Forte','Solomon'],modos.map(f=>({cells:[f.modo,f.gradoLabel,f.notas,f.cifrado.plain,f.categoria||'—',f.forte_code||'—',f.solomon_code||'—'],kind:'alg'})),{left:[3,4]})}
+ else{m.appendChild(note('Lo que figura en tu libro. Donde el libro no trae nombre o cifrado va un * que abre la sugerencia del algoritmo.'));
+  addTbl(m,['Grado','Nombre (libro)','Notas','Cifrado (libro)'],bkRows.map(r=>{const ttl='Grado '+(r.lab||'—'),pp=()=>sugg(r.notes);return {cells:[r.lab,r.name||starBtn(ttl,pp()),r.notes.join(' '),r.cif||starBtn(ttl,pp())],kind:''}}),{left:[1,3]})}
  /* superposición */
  m.appendChild(h2('Superposición cromática sobre tónica inmóvil'));
  m.appendChild(note('El set (y sus 12 transposiciones cromáticas) se superpone sobre una tónica fija en C. Calculado con tu función generarSuperposicionCromatica.'));
@@ -2377,23 +2425,28 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   const mkl=(t,rs)=>{d.appendChild(el_('h4',{style:'margin:12px 0 4px'},t));const u=el_('ul',{style:'margin:0;padding-left:20px'});rs.forEach(r=>{const li=el_('li',{style:'margin:3px 0'});li.innerHTML='<b>'+r.txt+'</b> <span class="note">'+r.ev+'</span>';u.appendChild(li)});d.appendChild(u)};
   d.appendChild(el_('p',{class:'note'},'Fuente: '+CRIT.fuente+'. Se midió contra todas las digitaciones posibles de cada set con tónica C. Archivo: criterios_digitaciones.json.'));
   mkl('Acordes',CRIT.acordes.reglas);mkl('Arpegios',CRIT.arpegios.reglas);secGroup.appendChild(d)}
- m.appendChild(h2('Diapasón: mapa, acordes y arpegios'));
+ m.appendChild(h2('Diapasón'));
  let T=0;const rs=el_('div',{class:'rootsel'});rs.appendChild(el_('span',{class:'note'},'Tónica (1): '));const mapBox=el_('div'),chBox=el_('div'),arBox=el_('div');
  const dsDet=el_('details',{class:'sec'});dsDet.appendChild(el_('summary',null,'Double stops: dyads descendentes (2ª a 4ª)'));const dsBody=el_('div');dsDet.appendChild(dsBody);let dsP=null,dsDirty=false;const dsFill=()=>{dsBody.innerHTML='';dsDirty=false;dsRender(dsBody,dsP,n)};const dsUpdate=P=>{dsP=P;dsDirty=true;if(n<4||n>8){dsDet.style.display='none';return}dsDet.style.display='';if(dsDet.open)dsFill()};dsDet.addEventListener('toggle',()=>{if(dsDet.open&&dsDirty)dsFill()});
  const bts=N.map((nm,i)=>{const b=el_('button',{'aria-pressed':i===0},nm);b.onclick=()=>{T=i;bts.forEach((x,j)=>x.setAttribute('aria-pressed',j===i));draw()};rs.appendChild(b);return b});m.appendChild(rs);
  const lg2=el_('div',{class:'legend'});Object.values(roles).sort((a,b)=>a.i-b.i).forEach(r=>{const s=el_('span');s.innerHTML='<i style="background:'+RC[r.i]+'"></i>'+r.label;lg2.appendChild(s)});m.appendChild(lg2);
- m.appendChild(mapBox);m.appendChild(secGroup);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Acordes'));m.appendChild(chBox);m.appendChild(el_('h3',{style:'font-weight:400;margin:22px 0 6px'},'Arpegios'));m.appendChild(arBox);m.appendChild(dsDet);
+ m.appendChild(mapBox);m.appendChild(secGroup);const colDet=(t,box)=>{const d=el_('details',{class:'sec'});d.appendChild(el_('summary',null,t));d.appendChild(box);m.appendChild(d);return d};colDet('Acordes',chBox);const arH3=(n<=6||(ch&&ch.arps&&ch.arps.length))?colDet('Arpegios',arBox):null;m.appendChild(dsDet);
  const fbDet=el_('details',{class:'sec'});fbDet.appendChild(el_('summary',null,'Fauxbourdon / retardos (cadena 7→6)'));const fbBody=el_('div');fbDet.appendChild(fbBody);const fbSt={sec:2};let fbI=null,fbDirty=false;const fbFill=()=>{fbBody.innerHTML='';fbDirty=false;if(fbI)fbRender(fbBody,fbI,fbSt)};const fbUpdate=P=>{fbI=fbInfo(P,(base.pcs[0]+T)%12);fbDirty=true;if(!fbI){fbDet.style.display='none';return}fbDet.style.display='';if(fbDet.open)fbFill()};fbDet.addEventListener('toggle',()=>{if(fbDet.open&&fbDirty)fbFill()});m.appendChild(fbDet);
  const ivDet=el_('details',{class:'sec'});ivDet.appendChild(el_('summary',null,'Escalas por intervalos (terceras a décimas)'));const ivBody=el_('div');ivDet.appendChild(ivBody);let ivI=null,ivDirty=false;const ivFill=()=>{ivBody.innerHTML='';ivDirty=false;if(ivI)ivRender(ivBody,ivI)};const ivUpdate=P=>{ivI=fbInfo(P,(base.pcs[0]+T)%12);ivDirty=true;if(!ivI){ivDet.style.display='none';return}ivDet.style.display='';if(ivDet.open)ivFill()};ivDet.addEventListener('toggle',()=>{if(ivDet.open&&ivDirty)ivFill()});m.appendChild(ivDet);
  const mkDet=(title,fill,test)=>{const d=el_('details',{class:'sec'});d.appendChild(el_('summary',null,title));const body=el_('div');d.appendChild(body);let cur=null,dirty=false;const go=()=>{dirty=false;if(cur)fill(body,cur)};
   d.addEventListener('toggle',()=>{if(d.open&&dirty)go()});m.appendChild(d);return P=>{const ok=test(P);cur=ok?P:null;dirty=true;if(!ok){d.style.display='none';return}d.style.display='';if(d.open)go()}};
- const q4Update=mkDet('Mapa de escalas de acordes por cuartas',q4Render,P=>!!q4Stacks(P));
- const psUpdate=mkDet('Escalas: posiciones vertical y horizontal (con dedos)',psRender,P=>P.length>=5&&P.length<=9);
+ const q4Update=mkDet('Mapa de escalas de acordes por intervalos',q4Render,P=>ivKinds(P).kinds.length>0);
+ const psUpdate=mkDet('Escalas: posiciones vertical y horizontal (con dedos)',psRender,P=>P.length>=5&&P.length<=9);m.insertBefore(m.lastElementChild,arH3||dsDet);
  /* libro: acordes y arpegios por tónica */
  const bookCh={},bookAr={};let bcTot=0,bcHit=0,baTot=0,baHit=0;const allV={};
  if(ch){ch.open.forEach(o=>{const pcs=o.notes.map(x=>(TUN[x[0]]+x[1])%12),t=o.t!==undefined?o.t:fitBase(base,pcs);if(t!==null)(bookCh[t]=bookCh[t]||[]).push(o.notes)});
   ch.arps.forEach(a=>{const vis=a.seq.filter(x=>x[3]!==2),pcs=vis.map(x=>(TUN[x[0]]+x[1])%12),t=a.t!==undefined?a.t:fitBase(base,pcs);if(t!==null)(bookAr[t]=bookAr[t]||[]).push(a.seq)})}
- const arpsFor=P=>arpsRule(P)||boxes(P);
+ /* fluidez para la mano: saltos de traste entre notas sucesivas y abertura en cualquier grupo de 3 notas (criterio mirado en los 190 arpegios del libro: 87% con saltos <=4, 96% con grupos de 3 <=5) */
+const fluCost=seq=>{let c=0,mx=0,mn=99;for(let i=0;i<seq.length;i++){const f=seq[i][1];if(f>0){mx=Math.max(mx,f);mn=Math.min(mn,f)}if(i&&f>0&&seq[i-1][1]>0)c+=Math.abs(f-seq[i-1][1])}return c+2*Math.max(0,(mx-mn)-4)};
+const fluOk=(seq,j,w)=>{for(let i=0;i<seq.length;i++){if(i&&seq[i][1]>0&&seq[i-1][1]>0&&Math.abs(seq[i][1]-seq[i-1][1])>j)return false;if(i>=2){const ff=[seq[i][1],seq[i-1][1],seq[i-2][1]].filter(f=>f>0);if(ff.length&&Math.max(...ff)-Math.min(...ff)>w)return false}}return true};
+let ARP_RELAX=false;
+const arpsFor=P=>{if(P.length>6)return [];const L=arpsRule(P)||boxes(P);let o=L.filter(q=>fluOk(q,3,4));ARP_RELAX=false;if(!o.length){o=L.filter(q=>fluOk(q,4,5));ARP_RELAX=o.length>0}
+ return o.map((q,i)=>[fluCost(q),i,q]).sort((a,b)=>a[0]-b[0]||a[2].length-b[2].length||a[1]-b[1]).map(x=>x[2])};
  if(ch){let bt=0,bh=0,bh2=0,at=0,ah2=0;const asg=new Set(),asg2=new Set(),bxs=new Set();for(let t=0;t<12;t++){const P=base.pcs.map(p=>(p+t)%12),V=voicings(P);V.forEach(v=>asg.add(sig(v)));critVoicings(V,P,t).forEach(v=>asg2.add(sig(v)));arpsFor(P).forEach(x=>bxs.add(sig(x)))}
   ch.open.forEach(o=>{bt++;if(asg.has(sig(o.notes)))bh++;if(asg2.has(sig(o.notes)))bh2++});ch.arps.forEach(a=>{at++;if(bxs.has(sig(a.seq.filter(x=>x[3]!==2))))ah2++});
   var COV='Contra tu libro (sobre las 12 tónicas): entre todas las digitaciones posibles hay '+bh+' de tus '+bt+' acordes; con tus criterios (abajo) quedan '+bh2+'. Arpegios: el generador con tus reglas reproduce '+ah2+' de tus '+at+'.'}
@@ -2401,7 +2454,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   /* acordes */
   chBox.innerHTML='';const V=voicings(P);const CR=critVoicings(V,P,T);const bk=bookCh[T]||[];const bsig=new Set(bk.map(sig)),csig=new Set(CR.map(sig));
   const info=el_('p',{class:'note'});chBox.appendChild(info);chBox.appendChild(el_('p',{class:'note'},'Letras: A, B, C… = inversión (nota del bajo), ordenadas de abajo hacia arriba en el mástil dentro del primer set de cuerdas. La misma letra es el mismo acorde con el mismo orden de notas en todos los sets de cuerdas. Sin número = posición cerrada; A2, A3… = mismo bajo con las notas de arriba en otro orden (abierta).'));
-  if(n>6)info.textContent='Con '+n+' notas no entran en 6 cuerdas: no se calculan acordes completos (solo mapa y arpegios).';
+  if(n>6)info.textContent='Con '+n+' notas no entran en 6 cuerdas: no se calculan acordes completos (solo mapa y escalas).';
   else info.textContent=V.length+' digitaciones posibles; '+CR.length+' cumplen tus criterios (sin cuerdas al aire, salto máx. 13, extensión ≤29, a lo sumo una cuerda salteada y en ese caso abertura ≤3 trastes)'+(ch?'; '+bk.length+' son del libro en esta tónica ('+bk.filter(x=>csig.has(sig(x))).length+' cumplen el criterio).':'.');
   const items=[];bk.forEach(x=>items.push({notes:x,k:'book'}));CR.forEach(v=>{if(!bsig.has(sig(v)))items.push({notes:v,k:'alg'})});
   /* misma forma una octava más arriba (todos los trastes +12): se elimina la de arriba */
@@ -2446,7 +2499,7 @@ function renderSet(code,m){m.innerHTML='';const e=ENT[code],ch=CH[code],base=bas
   if(rest.length){const d=el_('details',{style:'margin:10px 0'});d.appendChild(el_('summary',null,'Ver las otras '+rest.length+' digitaciones posibles (no cumplen tus criterios)'));const g2=el_('div',{class:'grid2'});d.appendChild(g2);let loaded=false;d.addEventListener('toggle',()=>{if(d.open&&!loaded){loaded=true;paged(d,g2,rest,it=>g2.appendChild(mk(it)))}});chBox.appendChild(d)}
   /* arpegios */
   arBox.innerHTML='';const B=arpsFor(P),ba=bookAr[T]||[];
-  const info2=el_('p',{class:'note'},B.length+' arpegios posibles con tus reglas'+(B.length>48?' (se muestran los 48 de menor abertura)':'')+' ('+(n<=4?'barrido ascendente grave→agudo, 1–2 notas por cuerda, abertura ≤ 7 trastes; ordenados por menor abertura':'cajas de 3 a 5 trastes con todas las notas del set; con más de 4 notas no se aplican tus reglas de barrido')+')'+(ch?'; '+ba.length+' arpegio(s) del libro en esta tónica.':'.'));arBox.appendChild(info2);
+  const info2=el_('p',{class:'note'},(n>6?'Con '+n+' notas el algoritmo no genera arpegios; se muestran solo los de tu libro. ':'')+B.length+' arpegios posibles con tus reglas'+(B.length>48?' (se muestran los 48 más fluidos)':'')+' ('+(n<=4?'barrido ascendente grave→agudo, 1–2 notas por cuerda, abertura ≤ 7 trastes':'cajas de 3 a 5 trastes con todas las notas del set; con más de 4 notas no se aplican tus reglas de barrido')+'. Fluidos para la mano: saltos de '+(ARP_RELAX?'hasta 4':'hasta 3')+' trastes entre notas sucesivas y abertura ≤ '+(ARP_RELAX?5:4)+' trastes en cualquier grupo de 3 notas'+(ARP_RELAX?' (con el criterio más estricto no hay ninguno para este set)':'')+'; ordenados de más a menos fluido'+')'+(ch?'; '+ba.length+' arpegio(s) del libro en esta tónica.':'.'));arBox.appendChild(info2);if(n>6)info2.textContent='Con '+n+' notas el algoritmo no genera arpegios; se muestran solo los de tu libro ('+ba.length+' en esta tónica).';
   const bAsig=new Set(ba.map(a=>sig(a.filter(x=>x[3]!==2))));
   const arps=[];ba.forEach(a=>arps.push({seq:a,k:'book'}));B.slice(0,48).forEach(b=>{if(!bAsig.has(sig(b)))arps.push({seq:b,k:'alg'})});
   const ah=el_('div');arBox.appendChild(ah);paged(arBox,ah,arps,(a)=>{const i=ah.childNodes.length;const seq=a.seq;const vis=seq.filter(x=>x[3]!==2);const c=el_('div',{class:'card arp'+(a.k==='alg'?' alg':'')});const A=el_('div',{class:'a'}),Bd=el_('div',{class:'b'});
