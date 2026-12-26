@@ -23126,7 +23126,11 @@ function runAnalysis() {
       var ctx = audioCtx; if(!ctx) return null;
       return { base: (ctx.baseLatency || 0) * 1000, salida: (ctx.outputLatency || 0) * 1000 };
     }
-    return { noteOn: noteOn, noteOff: noteOff, soundfontOk: soundfontOk, latencia: latencia };
+    function diag(track){
+      var T = TRACK[track], key = T && mixPresets[T.preset], idx = key != null ? sm2PresetIdxFor(key) : -1, r = idx >= 0 ? sm2ResolveFontAndProgram(key) : null;
+      return { key: key, presetIdx: idx, font: !!(r && r.font), tag: r && r.tag };
+    }
+    return { noteOn: noteOn, noteOff: noteOff, soundfontOk: soundfontOk, latencia: latencia, diag: diag };
   })();
 
   function playPadVoice(ctx, dest, midi, startTime, duration, opts){
