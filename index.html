@@ -23055,6 +23055,80 @@ function runAnalysis() {
     return true;
   }
 
+  // 🎹 TECLADO EN VIVO (sonido en la página): notas SOSTENIDAS con los SoundFonts de cada pista del mixer
+  // (Armonía / Bajo / Melodía). Igual que playSM2Voice pero sin duración fija: suena hasta noteOff(),
+  // que pasa al release del preset desde el nivel en que esté. Arranca en ctx.currentTime (sin colchón).
+  window.__LIVEPLAY = (function(){
+    var TRACK = { chord: { gain: "chord", preset: "harmony", fam: "strings1", g: 0.2 },
+                  bass:  { gain: "bass",  preset: "bass",    fam: "contrabass", g: 0.24 },
+                  melody:{ gain: "melody",preset: "melody",  fam: "flute", g: 0.2 } };
+    function ctxNow(){
+      var ctx = getAudioCtx(); if(!ctx) return null;
+      if(ctx.state === "suspended" && !window.__rpPaused){ try{ ctx.resume(); }catch(_e){} }
+      return ctx;
+    }
+    function soundfontOk(){ return !window.__midiOnly && sm2UsingSF2(); }
+    function noteOn(track, midi, vel){
+      var T = TRACK[track], ctx = ctxNow(); if(!T || !ctx) return null;
+      var gains = ensureInstrumentGains(ctx), dest = gains[T.gain], key = mixPresets[T.preset];
+      var t0 = ctx.currentTime, v = Math.max(1, Math.min(127, Math.round(vel || 96))), gain = T.g * (v / 96);
+      var voces = [];
+      if(soundfontOk()){
+        var presetIdx = sm2PresetIdxFor(key), resolved = presetIdx >= 0 ? sm2ResolveFontAndProgram(key) : null;
+        var hits = resolved && resolved.font ? sf2ResolveNoteCached(resolved.font, presetIdx, midi, v) : [];
+        hits.forEach(function(hit){
+          var shdr = hit.shdr, gens = hit.gens, sr = shdr.sampleRate || ctx.sampleRate;
+          var src = ctx.createBufferSource();
+          src.buffer = sf2BufferFor(ctx, shdr, resolved.font, resolved.tag);
+          var root = gens[SF2_GEN.OVERRIDE_ROOTKEY] !== -1 ? gens[SF2_GEN.OVERRIDE_ROOTKEY] : shdr.origPitch;
+          src.playbackRate.value = Math.pow(2, ((midi - root) + gens[SF2_GEN.COARSETUNE] + gens[SF2_GEN.FINETUNE]/100 - shdr.pitchCorrection/100) / 12);
+          var modes = gens[SF2_GEN.SAMPLEMODES];
+          if((modes === 1 || modes === 3) && shdr.loopEnd > shdr.loopStart){
+            src.loop = true;
+            src.loopStart = Math.max(0, shdr.loopStart - shdr.start) / sr;
+            src.loopEnd = Math.max(src.loopStart, shdr.loopEnd - shdr.start) / sr;
+          }
+          var delay = sf2Tc2Sec(gens[SF2_GEN.DELAY_VOLENV]), attack = Math.max(0.004, sf2Tc2Sec(gens[SF2_GEN.ATTACK_VOLENV]));
+          var hold = sf2Tc2Sec(gens[SF2_GEN.HOLD_VOLENV]), decay = sf2Tc2Sec(gens[SF2_GEN.DECAY_VOLENV]);
+          var sustainAmp = Math.min(1, sf2Cb2Amp(gens[SF2_GEN.SUSTAIN_VOLENV]));
+          var release = Math.min(2, Math.max(0.02, sf2Tc2Sec(gens[SF2_GEN.RELEASE_VOLENV])));
+          var peak = (gain / hits.length) * Math.min(1, sf2Cb2Amp(gens[SF2_GEN.INITIAL_ATTEN]));
+          var env = ctx.createGain(), g = env.gain, tA = t0 + delay + attack, tH = tA + hold;
+          g.setValueAtTime(0, t0); g.setValueAtTime(0, t0 + delay);
+          g.linearRampToValueAtTime(peak, tA); g.setValueAtTime(peak, tH);
+          g.linearRampToValueAtTime(Math.max(peak * sustainAmp, 0.0001), tH + decay);   // y se queda en sustain
+          src.connect(env); env.connect(dest); src.start(t0); trackVoice(src);
+          src.onended = function(){ try{ src.disconnect(); env.disconnect(); }catch(e){} };
+          voces.push({ src: src, env: env, release: release });
+        });
+      }
+      if(!voces.length){   // SoundFont no listo o nota fuera de rango: tono simple sostenido de respaldo
+        var o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = track === "bass" ? "sine" : "triangle"; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+        e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(gain * 0.6, t0 + 0.01);
+        o.connect(e); e.connect(dest); o.start(t0); trackVoice(o);
+        o.onended = function(){ try{ o.disconnect(); e.disconnect(); }catch(_e){} };
+        voces.push({ src: o, env: e, release: 0.15, respaldo: true });
+      }
+      return { voces: voces, ctx: ctx };
+    }
+    function noteOff(h){
+      if(!h) return;
+      var t = h.ctx.currentTime;
+      h.voces.forEach(function(x){
+        var g = x.env.gain;
+        try{ if(g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t); else { var cur = g.value; g.cancelScheduledValues(t); g.setValueAtTime(cur, t); } }catch(_e){}
+        g.linearRampToValueAtTime(0.0001, t + x.release);
+        try{ x.src.stop(t + x.release + 0.05); }catch(_e){}
+      });
+    }
+    function latencia(){
+      var ctx = audioCtx; if(!ctx) return null;
+      return { base: (ctx.baseLatency || 0) * 1000, salida: (ctx.outputLatency || 0) * 1000 };
+    }
+    return { noteOn: noteOn, noteOff: noteOff, soundfontOk: soundfontOk, latencia: latencia };
+  })();
+
   function playPadVoice(ctx, dest, midi, startTime, duration, opts){
     opts = opts || {};
     var attack = opts.attack != null ? opts.attack : 0.4;
@@ -32832,20 +32906,22 @@ try{
 <!-- ===== TECLADO EN VIVO: tocás bajo (izquierda) y melodía (derecha) en un teclado MIDI; la página rellena el medio con la regla de CreaturA y todo sale a Live ===== -->
 <div id="kbrBar" style="margin:28px auto 12px;max-width:760px;padding:14px 16px;border:1px solid var(--gold,#c9a24a);border-radius:12px;font:13px/1.45 system-ui,sans-serif;">
   <div style="text-align:center;">
-    <button type="button" id="kbrBtn" aria-pressed="false" style="padding:9px 18px;border-radius:999px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;font:600 14px system-ui,sans-serif;cursor:pointer;">&#127929; TECLADO EN VIVO &rarr; RELLENO CREATURA &rarr; LIVE</button>
+    <button type="button" id="kbrBtn" aria-pressed="false" style="padding:9px 18px;border-radius:999px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;font:600 14px system-ui,sans-serif;cursor:pointer;">&#127929; TECLADO EN VIVO &rarr; RELLENO CREATURA</button>
   </div>
   <div id="kbrBody" hidden style="margin-top:10px;">
     <div style="display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:flex-end;">
+      <label>Suena en<br><select id="kbrDest"><option value="page" selected>Página (SoundFonts del mixer)</option><option value="live">Live (MIDI por IAC)</option></select></label>
       <label>Teclado MIDI<br><select id="kbrIn" style="max-width:220px;"></select></label>
-      <label>Hacia Live<br><select id="kbrOut" style="max-width:220px;"></select></label>
+      <label id="kbrOutLbl">Hacia Live<br><select id="kbrOut" style="max-width:220px;"></select></label>
       <label>Corte bajo / melodía<br><select id="kbrSplit"></select></label>
       <button type="button" id="kbrLearn" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">Elegir tocando</button>
-      <label><input type="checkbox" id="kbrOneCh"> Todo por el canal 1</label>
+      <label id="kbrOneChLbl"><input type="checkbox" id="kbrOneCh"> Todo por el canal 1</label>
     </div>
     <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
     <div id="kbrStatus" style="margin-top:6px;text-align:center;opacity:.85;"></div>
+    <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
-    <div style="margin-top:6px;text-align:center;opacity:.7;">Canales: bajo 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT). En Live: una pista por canal, MIDI From = IAC con ese canal, armada o Monitor = In.</div>
+    <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
 </div>
 <script>
@@ -32990,9 +33066,27 @@ try{
   var DEP = {setsByHierarchy: setsByHierarchy, setHierarchyPcs: setHierarchyPcs, setHierarchyWeight: setHierarchyWeight, DISS: window.DISS};
   function say(t){ $('kbrStatus').textContent = t; }
   function ls(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){} }
+  var destino = 'page', sonando = new Map(), PISTA = ['chord', 'bass', 'melody'];
+  function enPagina(d){
+    var LP = window.__LIVEPLAY; if(!LP) return;
+    var st = d[0] & 0xF0, k = (d[0] & 15) + ':' + d[1];
+    if(st === 0x90 && d[2] > 0){
+      if(sonando.has(k)) LP.noteOff(sonando.get(k));
+      sonando.set(k, LP.noteOn(PISTA[d[0] & 15] || 'chord', d[1], d[2])); mostrarLatencia();
+    } else if(st === 0x80 || st === 0x90){ if(sonando.has(k)){ LP.noteOff(sonando.get(k)); sonando.delete(k); } }
+  }
+  function mostrarLatencia(){
+    var LP = window.__LIVEPLAY, L = LP && LP.latencia();
+    $('kbrLat').textContent = destino !== 'page' ? '' : !L ? '' :
+      'Retraso del audio que informa Chrome (estimado): ' + Math.round(L.base + L.salida) + ' ms (base ' + Math.round(L.base) + ' + salida ' + Math.round(L.salida) + '). ' +
+      (LP.soundfontOk() ? '' : '⚠ SoundFonts no listos (o MIDI INSTRUMENT prendido): suena un tono simple de respaldo.');
+  }
   var R = new Relleno({
     elegir: function(bajoPc, melPcs){ return elegirCreaturA(DEP, bajoPc, melPcs, maxNotas()); },
-    enviar: function(d){ if(out){ try{ out.send(d); }catch(e){} } },
+    enviar: function(d){
+      if(destino === 'page') return enPagina(d);
+      if(out){ try{ out.send(d); }catch(e){} }
+    },
     avisar: function(i){
       $('kbrNow').textContent = i ? i.titulo + '  ·  bajo ' + nom(i.bajo) + (i.mel.length ? '  ·  melodía ' + i.mel.map(nom).join(' ') : '') + '  ·  relleno ' + (i.voces.length ? i.voces.map(nom).join(' ') : '(nada que agregar)') : '—';
     }
@@ -33000,7 +33094,16 @@ try{
   for(var n = 36; n <= 84; n++){ var op = document.createElement('option'); op.value = n; op.textContent = nom(n); $('kbrSplit').appendChild(op); }
   R.corte = +(ls('kbrSplit') || 54); $('kbrSplit').value = R.corte;
   $('kbrSplit').addEventListener('change', function(){ R.todoOff(); R.corte = +this.value; ls('kbrSplit', this.value); this.blur(); });
-  $('kbrOneCh').addEventListener('change', function(){ R.todoOff(); R.unCanal = this.checked; this.blur(); });
+  $('kbrOneCh').addEventListener('change', function(){ R.todoOff(); R.unCanal = this.checked && destino === 'live'; this.blur(); });
+  function aplicarDestino(){
+    R.todoOff(); destino = $('kbrDest').value;
+    R.unCanal = $('kbrOneCh').checked && destino === 'live';
+    $('kbrOutLbl').style.display = $('kbrOneChLbl').style.display = destino === 'live' ? '' : 'none';
+    if(destino === 'page' && window.__midiOnly) say('Apagá MIDI INSTRUMENT (abajo) para que suene la página.');
+    else estado();
+    mostrarLatencia();
+  }
+  $('kbrDest').addEventListener('change', function(){ aplicarDestino(); this.blur(); });
   $('kbrLearn').addEventListener('click', function(){ aprender = true; say('Tocá en el teclado MIDI la primera nota de la melodía…'); });
 
   function llenar(sel, lista, guardado, pref){
@@ -33024,15 +33127,15 @@ try{
         if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
         R.nota(true, d[1], d[2]);
       } else if(st === 0x80 || st === 0x90) R.nota(false, d[1]);
-      else if(st === 0xB0 || st === 0xE0){ (R.unCanal ? [0] : [0, 1, 2]).forEach(function(c){ if(out) out.send([st | c, d[1], d[2]]); }); }  // pedal y pitch bend: a los 3 canales
+      else if(destino === 'live' && (st === 0xB0 || st === 0xE0)){ (R.unCanal ? [0] : [0, 1, 2]).forEach(function(c){ if(out) out.send([st | c, d[1], d[2]]); }); }  // pedal y pitch bend (solo Live): a los 3 canales
     }; }
     if(out) ls('kbrOut', out.name);
     estado();
   }
   function estado(){
     if(!inp) return say('No veo el teclado MIDI. Conectalo (se detecta solo).');
-    if(!out) return say('No hay salida MIDI: activá el Driver IAC en Configuración de Audio MIDI.');
-    say('Listo: ' + inp.name + ' → ' + out.name + '. Abajo de ' + nom(R.corte) + ' = bajo, desde ' + nom(R.corte) + ' = melodía.');
+    if(destino === 'live' && !out) return say('No hay salida MIDI: activá el Driver IAC en Configuración de Audio MIDI.');
+    say('Listo: ' + inp.name + ' → ' + (destino === 'live' ? out.name : 'sonido de la página') + '. Abajo de ' + nom(R.corte) + ' = bajo, desde ' + nom(R.corte) + ' = melodía.');
   }
   $('kbrIn').addEventListener('change', function(){ usar(); this.blur(); });
   $('kbrOut').addEventListener('change', function(){ usar(); this.blur(); });
@@ -33040,6 +33143,8 @@ try{
     on = !on; this.setAttribute('aria-pressed', String(on)); $('kbrBody').hidden = !on;
     if(!on){ R.todoOff(); if(inp) inp.onmidimessage = null; return; }
     if(!navigator.requestMIDIAccess) return say('Este navegador no tiene MIDI. Usá Chrome.');
+    aplicarDestino();
+    try{ if(typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state === 'suspended') c.resume(); } }catch(_e){}   // el clic habilita el audio
     navigator.requestMIDIAccess({sysex: false}).then(function(a){ access = a; a.onstatechange = puertos; puertos(); },
       function(e){ say('Chrome no dio permiso de MIDI (' + (e && e.message || e) + ').'); });
   });
