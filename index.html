@@ -32931,7 +32931,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 4 · sonido en la página + diagnóstico</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 5 · sonido en la página + diagnóstico</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33179,6 +33179,22 @@ try{
       function(e){ say('Chrome no dio permiso de MIDI (' + (e && e.message || e) + ').'); });
   });
   window.addEventListener('beforeunload', function(){ R.todoOff(); });
+
+  /* Versión de prueba "vivo": cartel fijo arriba para distinguirla de la página original, y botón que lleva al recuadro y lo prende. */
+  (function(){
+    if(!/index-vivo/i.test(location.pathname)) return;
+    try{ document.title = '🎹 EN VIVO · ' + document.title; }catch(_e){}
+    var b = document.createElement('div');
+    b.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99999;background:#b3261e;color:#fff;font:600 14px system-ui,sans-serif;padding:6px 14px;border-radius:0 0 10px 10px;display:flex;gap:10px;align-items:center;box-shadow:0 3px 12px rgba(0,0,0,.4);';
+    var t = document.createElement('span'); t.textContent = '🎹 VERSIÓN EN VIVO (el teclado suena acá)';
+    var go = document.createElement('button'); go.type = 'button'; go.textContent = 'Ir al teclado';
+    go.style.cssText = 'font:600 13px system-ui,sans-serif;border:0;border-radius:999px;padding:4px 10px;cursor:pointer;';
+    go.addEventListener('click', function(){
+      $('kbrBar').scrollIntoView({behavior: 'smooth', block: 'center'});
+      if(!on) $('kbrBtn').click();
+    });
+    b.appendChild(t); b.appendChild(go); document.body.appendChild(b);
+  })();
 })();
 </script>
 

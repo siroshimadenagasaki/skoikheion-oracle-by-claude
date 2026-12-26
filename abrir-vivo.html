@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Abrir Stoikheion EN VIVO</title>
+<style>body{font:18px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;background:#161513;color:#efeae0}b{color:#ff8a80}code{background:#2a2925;padding:1px 5px;border-radius:4px}</style>
+</head>
+<body>
+<h1>🎹 Stoikheion EN VIVO</h1>
+<p id="msg">Buscando OfflineApp en tu Mac…</p>
+<script>
+// Busca el servidor que levanta OfflineApp.command (puerto 8000, o el siguiente libre) y abre ahí index-vivo.html,
+// saltando la caché (?stknet), para que los sonidos salgan de tu carpeta y no de internet.
+(async function(){
+  for(var port = 8000; port <= 8010; port++){
+    try{
+      var ctl = new AbortController(), to = setTimeout(function(){ ctl.abort(); }, 800);
+      await fetch('http://localhost:' + port + '/manifest.json', {mode: 'no-cors', cache: 'no-store', signal: ctl.signal});
+      clearTimeout(to);
+      location.replace('http://localhost:' + port + '/index-vivo.html?stknet=' + Date.now());
+      return;
+    }catch(e){}
+  }
+  document.getElementById('msg').innerHTML = '<b>No encontré OfflineApp corriendo.</b><br>1. Hacé doble clic en <code>OfflineApp.command</code> (en la carpeta del repo).<br>2. Volvé a abrir este archivo.';
+})();
+</script>
+</body>
+</html>
