@@ -32965,13 +32965,14 @@ try{
       <label title="Tildado: cuando soltás el bajo o la melodía, la página sigue lo que tocaste recién (mismas notas y ritmo, con variaciones, dentro del set que suena) por lo menos un compás. Si volvés a tocar esa voz, manda lo tuyo y la página se calla al instante. Mientras sigue tu idea, el relleno del medio también ataca con ese ritmo."><input type="checkbox" id="kbrIdea"> Seguir mi idea</label>
       <label>con <select id="kbrIdeaVoz"><option value="ambos" selected>Los dos</option><option value="bajo">Bajo</option><option value="mel">Melodía</option></select></label>
       <span id="kbrIdeaInfo" style="opacity:.8;"></span>
+      <label title="Cuántas voces pone la página en el medio. Normal = como hasta ahora. Más = suma las notas del set que ya tocás vos (en otra octava). Mucho = todas las notas del set entre tu bajo y tu melodía. Siempre del set que suena.">Relleno <select id="kbrDens"><option value="0" selected>Normal</option><option value="1">Más</option><option value="2">Mucho</option></select></label>
     </div>
     <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
     <div id="kbrStatus" style="margin-top:6px;text-align:center;opacity:.85;"></div>
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 9 · batería libre (Creatura) + Seguir mi idea</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 10 · batería libre (Creatura) + Seguir mi idea + Relleno más denso</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33057,6 +33058,29 @@ try{
     return mejor.filter(function(n){return n >= 0 && n <= 127});
   }
 
+  // Densidad del medio (selector "Relleno"): 0 = como siempre (solo las notas del set que no tocás vos);
+  // 1 = más: suma también las notas del set que ya están en el bajo o la melodía, una vez cada una, cerca del centro;
+  // 2 = mucho: todas las notas del set entre el bajo y la melodía (hasta octava y media abajo de la melodía, máx. 8).
+  // Las voces agregadas salen siempre del set que suena y nunca repiten una tecla que está sonando en bajo o melodía.
+  function densificar(v, setPcs, bajo, melodia, corte, nivel){
+    if(!nivel) return v;
+    var techo = melodia.length ? Math.min.apply(null, melodia) : corte + 7;
+    var piso = Math.max(bajo + 1, techo - 19), centro = (piso + techo) / 2;
+    var tomadas = new Set(v.concat([bajo], melodia)), out = v.slice();
+    if(nivel >= 2){
+      for(var n = piso; n < techo && out.length < 8; n++) if(setPcs.indexOf(n % 12) >= 0 && !tomadas.has(n)){ out.push(n); tomadas.add(n); }
+    } else {
+      var tiene = new Set(out.map(function(n){ return n % 12; }));
+      setPcs.forEach(function(pc){
+        if(tiene.has(pc)) return;
+        var best = null;
+        for(var n = piso; n < techo; n++) if(n % 12 === pc && !tomadas.has(n) && (best === null || Math.abs(n - centro) < Math.abs(best - centro))) best = n;
+        if(best !== null){ out.push(best); tomadas.add(best); }
+      });
+    }
+    return out.sort(function(a, b){ return a - b; });
+  }
+
   function Relleno(o){
     this.enviar = o.enviar; this.avisar = o.avisar || function(){};
     this.corte = 54; this.unCanal = false; this.elegir = o.elegir;   // elegir(bajoPc, melPcs) -> {e, pcs} | null
@@ -33064,6 +33088,7 @@ try{
     this.cur = null; this.medio = []; this.vel = 90;
     this.passOn = new Map();  // nota tocada -> canal con que la mandamos (para soltarla igual)
     this.timer = null; this.ventana = 30;  // ms para juntar bajo y melodía tocados casi juntos
+    this.densidad = 0;                        // 0 normal · 1 más · 2 mucho (ver densificar)
     this.genNotas = new Set();                // notas que toca "Seguir mi idea" (no las tocaste vos)
     this.sostener = function(){ return false; };  // true: sin bajo apretado, el acorde se mantiene (mientras la página sigue tu idea)
   }
@@ -33095,7 +33120,7 @@ try{
     if(bajoOk && melPcs.every(function(p){return c.pcs.indexOf(p) >= 0})) return;
     var e = this.elegir(bajo % 12, melPcs);
     if(!e){ this.soltarMedio(); this.cur = null; this.avisar({titulo: 'Ningún set del índice contiene ' + [bajo % 12].concat(melPcs).map(function(p){return NOMBRES[p]}).join(' '), bajo: bajo, mel: mel, voces: []}); return; }
-    var pcs = e.pcs, voces = vocesMedio(pcs, bajo, mel, this.corte, this.medio.map(function(x){return x[1]}));
+    var pcs = e.pcs, voces = densificar(vocesMedio(pcs, bajo, mel, this.corte, this.medio.map(function(x){return x[1]})), pcs, bajo, mel, this.corte, this.densidad);
     this.soltarMedio();
     var canal = this.ch(0), vel = Math.max(1, Math.round(this.vel * 0.75)), self = this;
     voces.forEach(function(n){ self.enviar([0x90 | canal, n, vel]); });
@@ -33115,7 +33140,7 @@ try{
     this.passOn.forEach(function(canal, n){ self.enviar([0x80 | canal, n, 0]); });
     this.passOn.clear(); this.bajos.clear(); this.melos.clear(); this.cur = null; clearTimeout(this.timer);
   };
-  window.__STK_RELLENO = {elegirCreaturA: elegirCreaturA, vocesMedio: vocesMedio, costoConduccion: costoConduccion, Relleno: Relleno, NOMBRES: NOMBRES};
+  window.__STK_RELLENO = {elegirCreaturA: elegirCreaturA, vocesMedio: vocesMedio, densificar: densificar, costoConduccion: costoConduccion, Relleno: Relleno, NOMBRES: NOMBRES};
   if(typeof document === 'undefined' || !document.getElementById('kbrBtn')) return;
 
   /* ---------- página ---------- */
@@ -33327,6 +33352,14 @@ try{
     ideaInfo();
   }
   $('kbrIdea').addEventListener('change', function(){ this.blur(); if(!this.checked){ ideaPararTodo(); R.armonizar(); } ideaInfo(); });
+  $('kbrDens').value = ls('kbrDens') || '0'; R.densidad = +$('kbrDens').value;
+  $('kbrDens').addEventListener('change', function(){ this.blur(); R.densidad = +this.value; ls('kbrDens', this.value); if(R.cur){   // mismo set, solo cambia cuántas voces
+      var mel = Array.from(R.melos.keys()); if(!mel.length && R.ultMel !== null) mel = [R.ultMel];
+      var bajo = R.bajos.size ? Math.min.apply(null, Array.from(R.bajos.keys())) : R.cur.bajo;
+      var v = densificar(vocesMedio(R.cur.pcs, bajo, mel, R.corte, []), R.cur.pcs, bajo, mel, R.corte, R.densidad);
+      var canal = R.ch(0), vel = Math.max(1, Math.round(R.vel * 0.75));
+      R.soltarMedio(); v.forEach(function(n){ R.enviar([0x90 | canal, n, vel]); }); R.medio = v.map(function(n){ return [canal, n]; });
+    } });
   $('kbrIdeaVoz').addEventListener('change', function(){ this.blur(); ideaPararTodo(); R.armonizar(); ideaInfo(); });
 
   $('kbrLearn').addEventListener('click', function(){ aprender = true; say('Tocá en el teclado MIDI la primera nota de la melodía…'); });
