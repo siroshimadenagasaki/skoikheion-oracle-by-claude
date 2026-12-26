@@ -32955,24 +32955,33 @@ try{
       <button type="button" id="kbrTest" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#128264; Nota de prueba</button>
       <label id="kbrOneChLbl"><input type="checkbox" id="kbrOneCh"> Todo por el canal 1</label>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:center;margin-top:10px;">
-      <label title="Tildado: suena una batería de Creatura en loop al tempo elegido, por donde diga &quot;Suena en&quot; (en Live, canal 10). El relleno sigue tus notas, no espera al compás."><input type="checkbox" id="kbrTempo"> Tempo</label>
-      <label>BPM <input type="number" id="kbrBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
-      <button type="button" id="kbrOtraBat" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#127922; Otra batería</button>
-      <span id="kbrBatInfo" style="opacity:.8;"></span>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:center;margin-top:8px;">
-      <label title="Tildado: cuando soltás el bajo o la melodía, la página sigue lo que tocaste recién (mismas notas y ritmo, con variaciones, dentro del set que suena) por lo menos un compás. Si volvés a tocar esa voz, manda lo tuyo y la página se calla al instante. Mientras sigue tu idea, el relleno del medio también ataca con ese ritmo."><input type="checkbox" id="kbrIdea"> Seguir mi idea</label>
-      <label>con <select id="kbrIdeaVoz"><option value="ambos" selected>Los dos</option><option value="bajo">Bajo</option><option value="mel">Melodía</option></select></label>
-      <span id="kbrIdeaInfo" style="opacity:.8;"></span>
-      <label title="Cuántas voces pone la página en el medio. Normal = como hasta ahora. Más = suma las notas del set que ya tocás vos (en otra octava). Mucho = todas las notas del set entre tu bajo y tu melodía. Siempre del set que suena.">Relleno <select id="kbrDens"><option value="0" selected>Normal</option><option value="1">Más</option><option value="2">Mucho</option></select></label>
-    </div>
+    <div style="text-align:center;margin-top:10px;"><button type="button" id="kbrPanic" style="padding:5px 14px;border-radius:8px;border:1px solid #c44;background:transparent;color:inherit;cursor:pointer;font-weight:600;">&#9209; Parar todo</button> <span style="opacity:.7;">(o la tecla Esc)</span></div>
+    <fieldset id="kbrSecRell" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label><input type="checkbox" id="kbrRellOn" checked> Relleno del medio (CreaturA)</label></legend>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
+      <label title="Cuántas voces pone la página en el medio. Normal = como hasta ahora. Más = suma las notas del set que ya tocás vos (en otra octava). Mucho = todas las notas del set entre tu bajo y tu melodía. Siempre del set que suena.">Densidad <select id="kbrDens"><option value="0" selected>Normal</option><option value="1">Más</option><option value="2">Mucho</option></select></label>
+        <span style="opacity:.7;">Apagado: suena solo lo que tocás.</span>
+      </div>
+    </fieldset>
+    <fieldset id="kbrSecTempo" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: suena una batería de Creatura en loop al tempo elegido, por donde diga &quot;Suena en&quot; (en Live, canal 10). El relleno sigue tus notas, no espera al compás."><input type="checkbox" id="kbrTempo"> Tempo y batería</label></legend>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
+        <label>BPM <input type="number" id="kbrBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
+        <button type="button" id="kbrOtraBat" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#127922; Otra batería</button>
+        <span id="kbrBatInfo" style="opacity:.8;"></span>
+      </div>
+    </fieldset>
+    <fieldset id="kbrSecIdea" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: cuando soltás el bajo o la melodía, la página sigue lo que tocaste recién (mismas notas y ritmo, con variaciones, dentro del set que suena) por lo menos un compás. Si volvés a tocar esa voz, manda lo tuyo y la página se calla al instante. Mientras sigue tu idea, el relleno del medio también ataca con ese ritmo."><input type="checkbox" id="kbrIdea"> Seguir mi idea</label></legend>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
+        <label>con <select id="kbrIdeaVoz"><option value="ambos" selected>Los dos</option><option value="bajo">Bajo</option><option value="mel">Melodía</option></select></label>
+        <label title="Tildado: la página sigue variando tu idea sin límite de compases, hasta que vuelvas a tocar esa voz (y al soltar sigue con la idea nueva), destildes, o aprietes Parar todo."><input type="checkbox" id="kbrInf"> Infinito</label>
+        <span id="kbrIdeaInfo" style="opacity:.8;"></span>
+      </div>
+    </fieldset>
     <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
     <div id="kbrStatus" style="margin-top:6px;text-align:center;opacity:.85;"></div>
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 10 · batería libre (Creatura) + Seguir mi idea + Relleno más denso</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 11 · secciones separadas (Relleno / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33088,6 +33097,7 @@ try{
     this.cur = null; this.medio = []; this.vel = 90;
     this.passOn = new Map();  // nota tocada -> canal con que la mandamos (para soltarla igual)
     this.timer = null; this.ventana = 30;  // ms para juntar bajo y melodía tocados casi juntos
+    this.rellenoOn = true;                    // casilla "Relleno del medio": apagada = no se agrega nada, suena solo lo tocado
     this.densidad = 0;                        // 0 normal · 1 más · 2 mucho (ver densificar)
     this.genNotas = new Set();                // notas que toca "Seguir mi idea" (no las tocaste vos)
     this.sostener = function(){ return false; };  // true: sin bajo apretado, el acorde se mantiene (mientras la página sigue tu idea)
@@ -33109,6 +33119,7 @@ try{
     else this.timer = setTimeout(function(){ self.timer = null; self.armonizar(); }, this.ventana);
   };
   Relleno.prototype.armonizar = function(){
+    if(!this.rellenoOn){ if(this.cur || this.medio.length){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
     if(!this.bajos.size){ if(this.cur && !this.sostener()){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
     var bajo = Math.min.apply(null, Array.from(this.bajos.keys()));
     var mel = Array.from(this.melos.keys()); if(!mel.length && this.ultMel !== null) mel = [this.ultMel];
@@ -33261,7 +33272,7 @@ try{
       : '⚠ La batería salió vacía (¿Drums apagado o Drum solo?). Probá "Otra batería".';
     bat.timer = setInterval(batTick, 25); batTick();
   }
-  $('kbrTempo').addEventListener('change', function(){ this.blur(); batArrancar(false); });
+  $('kbrTempo').addEventListener('change', function(){ this.blur(); batArrancar(false); ideaInfo(); });
   $('kbrBpm').addEventListener('change', function(){ if($('kbrTempo').checked) batArrancar(false); });
   $('kbrOtraBat').addEventListener('click', function(){ this.blur(); if(!$('kbrTempo').checked){ $('kbrTempo').checked = true; } batArrancar(true); });
   $('kbrDest').addEventListener('change', function(){ if($('kbrTempo').checked) batArrancar(false); });
@@ -33288,7 +33299,10 @@ try{
   function ideaInfo(){
     var t = [];
     if(IDEA.gen.bajo) t.push('bajo'); if(IDEA.gen.mel) t.push('melodía');
-    $('kbrIdeaInfo').textContent = !$('kbrIdea').checked ? '' : t.length ? 'Sigue tu idea: ' + t.join(' y ') : ($('kbrTempo').checked ? 'Esperando que sueltes una voz' : 'Esperando · sin Tempo el compás es de 2 s');
+    var nota = [];
+    if(!$('kbrTempo').checked) nota.push('sin Tempo el compás es de 2 s');
+    if(!R.rellenoOn) nota.push('sin Relleno usa como escala las notas que tocaste');
+    $('kbrIdeaInfo').textContent = !$('kbrIdea').checked ? '' : (t.length ? 'Sigue tu idea: ' + t.join(' y ') + ($('kbrInf').checked ? ' (infinito)' : '') : 'Esperando que sueltes una voz') + (nota.length ? ' · ' + nota.join(' · ') : '');
   }
   function ideaUsuario(on, n, v){
     var k = vozDe(n), now = performance.now();
@@ -33324,8 +33338,15 @@ try{
     var ini = ult.t + gap;
     if(tempo){ var paso = beat / 2; ini = bat.t0 + Math.ceil((ini - bat.t0) / paso - 0.25) * paso; }   // al pulso de la batería
     var g = { timers: [], sonando: new Set() }; IDEA.gen[k] = g;
-    var total = 0, rep = 0, t = ini, ahora = performance.now();
-    while((total < bar || (Math.random() < 0.6 && total < bar * 4)) && rep < 32){
+    var total = 0, rep = 0, t = ini;
+    // Se programa de a un ciclo: al terminar cada uno se decide si sigue (mín. 1 compás; después 60% hasta 4 compases;
+    // con Infinito, siempre). Así apagar Infinito o Seguir mi idea corta a tiempo, sin notas programadas de más.
+    function unCiclo(){
+      if(IDEA.gen[k] !== g) return;
+      var sigue = total < bar || $('kbrInf').checked || (Math.random() < 0.6 && total < bar * 4);
+      if(!sigue){ ideaParar(k); R.armonizar(); return; }
+      var ahora = performance.now();
+      if(t < ahora - ciclo){ t = ahora; }   // la pestaña estuvo trabada: no amontonar
       var corr = rep === 0 && Math.random() < 0.4 ? 0 : [-2, -1, 1, 2][Math.floor(Math.random() * 4)];
       notas.forEach(function(x, j){
         if(j > 0 && Math.random() < 0.15) return;   // a veces saltea una nota
@@ -33339,7 +33360,7 @@ try{
           g.sonando.add(m); R.genNotas.add(m);
           var vel = Math.max(20, Math.min(120, Math.round(x.v * (0.8 + Math.random() * 0.3))));
           R.nota(true, m, vel);
-          if(R.medio.length && Math.random() < 0.5) R.reatacar(Math.round(vel * 0.6));   // el medio con ritmo propio
+          if(R.rellenoOn && R.medio.length && Math.random() < 0.5) R.reatacar(Math.round(vel * 0.6));   // el medio con ritmo propio
         }, Math.max(0, on)));
         g.timers.push(setTimeout(function(){
           if(IDEA.gen[k] !== g || m === null || !g.sonando.has(m)) return;
@@ -33347,19 +33368,39 @@ try{
         }, Math.max(0, off)));
       });
       t += ciclo; total += ciclo; rep++;
+      g.timers = g.timers.slice(-64);   // los viejos ya corrieron
+      g.timers.push(setTimeout(unCiclo, Math.max(0, t - performance.now() - 40)));
     }
-    g.timers.push(setTimeout(function(){ if(IDEA.gen[k] === g){ ideaParar(k); R.armonizar(); } }, Math.max(0, t - ahora + 50)));
+    unCiclo();
     ideaInfo();
   }
   $('kbrIdea').addEventListener('change', function(){ this.blur(); if(!this.checked){ ideaPararTodo(); R.armonizar(); } ideaInfo(); });
-  $('kbrDens').value = ls('kbrDens') || '0'; R.densidad = +$('kbrDens').value;
-  $('kbrDens').addEventListener('change', function(){ this.blur(); R.densidad = +this.value; ls('kbrDens', this.value); if(R.cur){   // mismo set, solo cambia cuántas voces
+  /* ---------- sección Relleno del medio ---------- (nada guardado entre sesiones: arranca prendido y en Normal) */
+  R.densidad = +$('kbrDens').value;
+  $('kbrRellOn').addEventListener('change', function(){
+    this.blur(); R.rellenoOn = this.checked;
+    if(!this.checked){ R.soltarMedio(); R.cur = null; R.avisar(null); } else R.armonizar();
+    $('kbrDens').disabled = !this.checked; ideaInfo();
+  });
+  $('kbrDens').addEventListener('change', function(){ this.blur(); R.densidad = +this.value; if(R.cur && R.rellenoOn){   // mismo set, solo cambia cuántas voces
       var mel = Array.from(R.melos.keys()); if(!mel.length && R.ultMel !== null) mel = [R.ultMel];
       var bajo = R.bajos.size ? Math.min.apply(null, Array.from(R.bajos.keys())) : R.cur.bajo;
       var v = densificar(vocesMedio(R.cur.pcs, bajo, mel, R.corte, []), R.cur.pcs, bajo, mel, R.corte, R.densidad);
       var canal = R.ch(0), vel = Math.max(1, Math.round(R.vel * 0.75));
       R.soltarMedio(); v.forEach(function(n){ R.enviar([0x90 | canal, n, vel]); }); R.medio = v.map(function(n){ return [canal, n]; });
     } });
+  $('kbrInf').addEventListener('change', function(){ this.blur(); ideaInfo(); });   // al destildar, termina al cerrar el ciclo en curso (si ya pasó 1 compás)
+  /* ---------- Parar todo (botón o Esc): corta idea, batería y todas las notas, sin cambiar el resto de las casillas ---------- */
+  function pararTodo(){
+    ideaPararTodo();
+    if($('kbrTempo').checked){ $('kbrTempo').checked = false; batArrancar(false); }
+    R.todoOff();
+    var LP = window.__LIVEPLAY; if(LP) sonando.forEach(function(h){ LP.noteOff(h); }); sonando.clear();
+    if(out){ [0, 1, 2, 9].forEach(function(c){ try{ out.send([0xB0 | c, 123, 0]); out.send([0xB0 | c, 120, 0]); }catch(_e){} }); }
+    R.avisar(null); ideaInfo(); say('Parado. Tocá de nuevo cuando quieras.');
+  }
+  $('kbrPanic').addEventListener('click', function(){ this.blur(); pararTodo(); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && on) pararTodo(); }, true);
   $('kbrIdeaVoz').addEventListener('change', function(){ this.blur(); ideaPararTodo(); R.armonizar(); ideaInfo(); });
 
   $('kbrLearn').addEventListener('click', function(){ aprender = true; say('Tocá en el teclado MIDI la primera nota de la melodía…'); });
