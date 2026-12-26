@@ -32961,12 +32961,17 @@ try{
       <button type="button" id="kbrOtraBat" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#127922; Otra batería</button>
       <span id="kbrBatInfo" style="opacity:.8;"></span>
     </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:center;margin-top:8px;">
+      <label title="Tildado: cuando soltás el bajo o la melodía, la página sigue lo que tocaste recién (mismas notas y ritmo, con variaciones, dentro del set que suena) por lo menos un compás. Si volvés a tocar esa voz, manda lo tuyo y la página se calla al instante. Mientras sigue tu idea, el relleno del medio también ataca con ese ritmo."><input type="checkbox" id="kbrIdea"> Seguir mi idea</label>
+      <label>con <select id="kbrIdeaVoz"><option value="ambos" selected>Los dos</option><option value="bajo">Bajo</option><option value="mel">Melodía</option></select></label>
+      <span id="kbrIdeaInfo" style="opacity:.8;"></span>
+    </div>
     <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
     <div id="kbrStatus" style="margin-top:6px;text-align:center;opacity:.85;"></div>
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 8 · sonido en la página + nota de prueba + batería con tempo (Creatura)</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 9 · batería libre (Creatura) + Seguir mi idea</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33059,6 +33064,8 @@ try{
     this.cur = null; this.medio = []; this.vel = 90;
     this.passOn = new Map();  // nota tocada -> canal con que la mandamos (para soltarla igual)
     this.timer = null; this.ventana = 30;  // ms para juntar bajo y melodía tocados casi juntos
+    this.genNotas = new Set();                // notas que toca "Seguir mi idea" (no las tocaste vos)
+    this.sostener = function(){ return false; };  // true: sin bajo apretado, el acorde se mantiene (mientras la página sigue tu idea)
   }
   Relleno.prototype.ch = function(n){ return this.unCanal ? 0 : n; };
   Relleno.prototype.nota = function(on, n, v){
@@ -33077,13 +33084,15 @@ try{
     else this.timer = setTimeout(function(){ self.timer = null; self.armonizar(); }, this.ventana);
   };
   Relleno.prototype.armonizar = function(){
-    if(!this.bajos.size){ if(this.cur){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
+    if(!this.bajos.size){ if(this.cur && !this.sostener()){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
     var bajo = Math.min.apply(null, Array.from(this.bajos.keys()));
     var mel = Array.from(this.melos.keys()); if(!mel.length && this.ultMel !== null) mel = [this.ultMel];
     var melPcs = Array.from(new Set(mel.map(function(n){return n % 12})));
     var c = this.cur;
     // se cambia de acorde solo si cambió el bajo o la melodía salió del set que suena
-    if(c && c.bajo === bajo && melPcs.every(function(p){return c.pcs.indexOf(p) >= 0})) return;
+    // (un bajo generado por "Seguir mi idea" que cae dentro del set tampoco cambia el acorde)
+    var bajoOk = c && (c.bajo === bajo || (this.genNotas.has(bajo) && c.pcs.indexOf(bajo % 12) >= 0));
+    if(bajoOk && melPcs.every(function(p){return c.pcs.indexOf(p) >= 0})) return;
     var e = this.elegir(bajo % 12, melPcs);
     if(!e){ this.soltarMedio(); this.cur = null; this.avisar({titulo: 'Ningún set del índice contiene ' + [bajo % 12].concat(melPcs).map(function(p){return NOMBRES[p]}).join(' '), bajo: bajo, mel: mel, voces: []}); return; }
     var pcs = e.pcs, voces = vocesMedio(pcs, bajo, mel, this.corte, this.medio.map(function(x){return x[1]}));
@@ -33093,6 +33102,10 @@ try{
     this.medio = voces.map(function(n){return [canal, n]});
     this.cur = {bajo: bajo, pcs: pcs};
     this.avisar({titulo: e.e.code + ' ' + e.e.name + ' (jerarquía ' + e.e.rank + ' de ' + e.e.total + ') · ' + pcs.map(function(p){return NOMBRES[p]}).join(' '), bajo: bajo, mel: mel, voces: voces});
+  };
+  // Vuelve a atacar las voces del medio (ritmo propio del relleno mientras la página sigue tu idea).
+  Relleno.prototype.reatacar = function(vel){
+    var self = this; this.medio.forEach(function(x){ self.enviar([0x80 | x[0], x[1], 0]); self.enviar([0x90 | x[0], x[1], vel]); });
   };
   Relleno.prototype.soltarMedio = function(){
     var self = this; this.medio.forEach(function(x){ self.enviar([0x80 | x[0], x[1], 0]); }); this.medio = [];
@@ -33204,7 +33217,10 @@ try{
       var ev = p.evs[bat.i], tms = bat.t0 + (bat.k * p.beats + ev.startBeat) * ms;
       if(tms > hasta) break;
       if(tms > performance.now() - 30) batGolpe(ev, tms);   // si la pestaña se trabó, no se amontonan golpes viejos
-      if(++bat.i >= p.evs.length){ bat.i = 0; bat.k++; }
+      if(++bat.i >= p.evs.length){   // fin de la tanda: se sortea otra (batería libre, como una canción de Creatura nueva)
+        bat.t0 += (bat.k + 1) * p.beats * ms; bat.k = 0; bat.i = 0;
+        try{ var np = window.__LIVEPLAY.drumPattern(); if(np && np.evs.length){ bat.pat = p = np; } }catch(_e){}
+      }
     }
   }
   function batArrancar(nuevo){
@@ -33225,6 +33241,94 @@ try{
   $('kbrOtraBat').addEventListener('click', function(){ this.blur(); if(!$('kbrTempo').checked){ $('kbrTempo').checked = true; } batArrancar(true); });
   $('kbrDest').addEventListener('change', function(){ if($('kbrTempo').checked) batArrancar(false); });
 
+  /* ---------- Seguir mi idea (memoria corta, nunca graba tomas) ----------
+     Por voz (bajo / melodía) se recuerdan las últimas notas que tocaste (≤ 10 s). Al soltar todas las teclas de esa voz,
+     la página toma la frase del último compás (notas + ritmo) y la sigue: la repite variada (corrida 1-2 grados del set,
+     notas vecinas, a veces saltea una), con las notas resueltas en el momento sobre el set que esté sonando. Dura al menos
+     un compás y sigue a veces hasta 4. Si tocás esa voz, se corta al instante. Compás: el del Tempo; sin Tempo, 2 s. */
+  var IDEA = { mem: { bajo: [], mel: [] }, held: { bajo: new Map(), mel: new Map() }, gen: { bajo: null, mel: null } };
+  function ideaModo(k){ if(!$('kbrIdea').checked) return false; var v = $('kbrIdeaVoz').value; return v === 'ambos' || v === k; }
+  function beatMs(){ return $('kbrTempo').checked ? 60000 / bpm() : 500; }
+  function vozDe(n){ return n < R.corte ? 'bajo' : 'mel'; }
+  function ideaActiva(){ return !!(IDEA.gen.bajo || IDEA.gen.mel); }
+  R.sostener = ideaActiva;
+  var todoOffBase = R.todoOff; R.todoOff = function(){ ideaPararTodo(); this.genNotas.clear(); todoOffBase.call(this); };
+  function ideaParar(k){
+    var g = IDEA.gen[k]; if(!g) return; IDEA.gen[k] = null;
+    g.timers.forEach(clearTimeout);
+    g.sonando.forEach(function(m){ R.genNotas.delete(m); R.nota(false, m); });
+    ideaInfo();
+  }
+  function ideaPararTodo(){ ideaParar('bajo'); ideaParar('mel'); }
+  function ideaInfo(){
+    var t = [];
+    if(IDEA.gen.bajo) t.push('bajo'); if(IDEA.gen.mel) t.push('melodía');
+    $('kbrIdeaInfo').textContent = !$('kbrIdea').checked ? '' : t.length ? 'Sigue tu idea: ' + t.join(' y ') : ($('kbrTempo').checked ? 'Esperando que sueltes una voz' : 'Esperando · sin Tempo el compás es de 2 s');
+  }
+  function ideaUsuario(on, n, v){
+    var k = vozDe(n), now = performance.now();
+    ideaParar(k);
+    if(on){
+      var e = { n: n, t: now, d: null, v: v }; IDEA.mem[k].push(e); IDEA.held[k].set(n, e);
+      IDEA.mem[k] = IDEA.mem[k].filter(function(x){ return now - x.t < 10000; }).slice(-16);
+    } else {
+      var h = IDEA.held[k].get(n); if(h){ h.d = now - h.t; IDEA.held[k].delete(n); }
+      if(!IDEA.held[k].size && ideaModo(k)) ideaProgramar(k);
+    }
+  }
+  function escala(k){
+    var pcs = R.cur ? R.cur.pcs : null, lo = k === 'bajo' ? 28 : R.corte, hi = k === 'bajo' ? R.corte - 1 : 96, out = [];
+    if(!pcs){ pcs = []; IDEA.mem[k].forEach(function(x){ if(pcs.indexOf(x.n % 12) < 0) pcs.push(x.n % 12); }); }
+    for(var m = lo; m <= hi; m++) if(pcs.indexOf(m % 12) >= 0) out.push(m);
+    return out;
+  }
+  function cerca(sc, n){ var b = 0; for(var i = 1; i < sc.length; i++) if(Math.abs(sc[i] - n) < Math.abs(sc[b] - n)) b = i; return b; }
+  function ideaProgramar(k){
+    var mem = IDEA.mem[k]; if(!mem.length) return;
+    var beat = beatMs(), bar = beat * 4, ult = mem[mem.length - 1];
+    var frase = mem.filter(function(x){ return x.t >= ult.t - bar; }).slice(-8);
+    var t0 = frase[0].t, iois = [];
+    for(var i = 1; i < frase.length; i++) iois.push(frase[i].t - frase[i - 1].t);
+    iois.sort(function(a, b){ return a - b; });
+    var gap = iois.length ? Math.max(80, iois[Math.floor(iois.length / 2)]) : beat;
+    var ciclo = (ult.t - t0) + gap;
+    var tempo = $('kbrTempo').checked && bat.timer;
+    var q = function(x){ return tempo ? Math.round(x / (beat / 2)) * (beat / 2) : x; };   // con Tempo: a corcheas
+    var notas = frase.map(function(x){ return { r: q(x.t - t0), d: Math.max(60, Math.min(x.d || gap * 0.9, gap * 2)), n: x.n, v: x.v }; });
+    if(tempo) ciclo = Math.max(beat, Math.ceil(ciclo / beat - 0.25) * beat);
+    var ini = ult.t + gap;
+    if(tempo){ var paso = beat / 2; ini = bat.t0 + Math.ceil((ini - bat.t0) / paso - 0.25) * paso; }   // al pulso de la batería
+    var g = { timers: [], sonando: new Set() }; IDEA.gen[k] = g;
+    var total = 0, rep = 0, t = ini, ahora = performance.now();
+    while((total < bar || (Math.random() < 0.6 && total < bar * 4)) && rep < 32){
+      var corr = rep === 0 && Math.random() < 0.4 ? 0 : [-2, -1, 1, 2][Math.floor(Math.random() * 4)];
+      notas.forEach(function(x, j){
+        if(j > 0 && Math.random() < 0.15) return;   // a veces saltea una nota
+        var paso = corr + (Math.random() < 0.2 ? (Math.random() < 0.5 ? -1 : 1) : 0);
+        var on = t + x.r - ahora, off = on + x.d, m = null;
+        g.timers.push(setTimeout(function(){
+          if(IDEA.gen[k] !== g) return;
+          var sc = escala(k); if(!sc.length) return;
+          m = sc[Math.max(0, Math.min(sc.length - 1, cerca(sc, x.n) + paso))];
+          if(g.sonando.has(m)){ R.genNotas.delete(m); R.nota(false, m); g.sonando.delete(m); }
+          g.sonando.add(m); R.genNotas.add(m);
+          var vel = Math.max(20, Math.min(120, Math.round(x.v * (0.8 + Math.random() * 0.3))));
+          R.nota(true, m, vel);
+          if(R.medio.length && Math.random() < 0.5) R.reatacar(Math.round(vel * 0.6));   // el medio con ritmo propio
+        }, Math.max(0, on)));
+        g.timers.push(setTimeout(function(){
+          if(IDEA.gen[k] !== g || m === null || !g.sonando.has(m)) return;
+          g.sonando.delete(m); R.genNotas.delete(m); R.nota(false, m);
+        }, Math.max(0, off)));
+      });
+      t += ciclo; total += ciclo; rep++;
+    }
+    g.timers.push(setTimeout(function(){ if(IDEA.gen[k] === g){ ideaParar(k); R.armonizar(); } }, Math.max(0, t - ahora + 50)));
+    ideaInfo();
+  }
+  $('kbrIdea').addEventListener('change', function(){ this.blur(); if(!this.checked){ ideaPararTodo(); R.armonizar(); } ideaInfo(); });
+  $('kbrIdeaVoz').addEventListener('change', function(){ this.blur(); ideaPararTodo(); R.armonizar(); ideaInfo(); });
+
   $('kbrLearn').addEventListener('click', function(){ aprender = true; say('Tocá en el teclado MIDI la primera nota de la melodía…'); });
 
   function llenar(sel, lista, guardado, pref){
@@ -33242,20 +33346,22 @@ try{
     R.todoOff();
     if(inp) inp.onmidimessage = null;
     inp = access.inputs.get($('kbrIn').value) || null; out = access.outputs.get($('kbrOut').value) || null;
-    if(inp){ ls('kbrIn', inp.name); inp.onmidimessage = function(e){
+    if(inp){ ls('kbrIn', inp.name); inp.onmidimessage = entrada; }
+    if(out) ls('kbrOut', out.name);
+    estado();
+  }
+  function entrada(e){
       var d = e.data, st = d[0] & 0xF0;
       if(st === 0x90 || st === 0x80) $('kbrLast').textContent = 'Llega del teclado: ' + (st === 0x90 && d[2] > 0 ? 'nota ' + nom(d[1]) + ' fuerza ' + d[2] : 'suelta ' + nom(d[1])) + ' (canal ' + ((d[0] & 15) + 1) + ') ✓';
       if(st === 0x90 && d[2] > 0){
         if(destino === 'page'){ var cx = typeof audioCtx !== 'undefined' ? audioCtx : null;
           if(cx && cx.state !== 'running') say('⚠ Chrome tiene el audio en pausa: hacé un clic en cualquier parte de la página y volvé a tocar.'); }
         if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
-        R.nota(true, d[1], d[2]);
-      } else if(st === 0x80 || st === 0x90) R.nota(false, d[1]);
+        ideaUsuario(true, d[1], d[2]); R.nota(true, d[1], d[2]);
+      } else if(st === 0x80 || st === 0x90){ ideaUsuario(false, d[1]); R.nota(false, d[1]); }   // primero la idea: así el acorde se sostiene si la página sigue
       else if(destino === 'live' && (st === 0xB0 || st === 0xE0)){ (R.unCanal ? [0] : [0, 1, 2]).forEach(function(c){ if(out) out.send([st | c, d[1], d[2]]); }); }  // pedal y pitch bend (solo Live): a los 3 canales
-    }; }
-    if(out) ls('kbrOut', out.name);
-    estado();
   }
+  window.__kbrEntrada = entrada;   // para probar sin teclado: __kbrEntrada({data:[0x90, 48, 90]})
   function estado(){
     if(!inp) return say('No veo el teclado MIDI. Conectalo (se detecta solo).');
     if(destino === 'live' && !out) return say('No hay salida MIDI: activá el Driver IAC en Configuración de Audio MIDI.');
