@@ -32955,6 +32955,9 @@ try{
       <button type="button" id="kbrTest" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#128264; Nota de prueba</button>
       <label id="kbrOneChLbl"><input type="checkbox" id="kbrOneCh"> Todo por el canal 1</label>
     </div>
+    <fieldset id="kbrSecJuntar" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: el teclado entero es una sola entrada, sin corte. Todo suena con el instrumento de Melodía (en Live, canal 3), el relleno va debajo de tu nota más grave y Seguir mi idea toma todo lo que tocás como una sola frase."><input type="checkbox" id="kbrJuntar"> Juntar bajo y melodía</label></legend>
+      <div style="text-align:center;opacity:.75;" id="kbrJuntarInfo">Apagado: abajo del corte es bajo, arriba es melodía.</div>
+    </fieldset>
     <div style="text-align:center;margin-top:10px;"><button type="button" id="kbrPanic" style="padding:5px 14px;border-radius:8px;border:1px solid #c44;background:transparent;color:inherit;cursor:pointer;font-weight:600;">&#9209; Parar todo</button> <span style="opacity:.7;">(o la tecla Esc)</span></div>
     <fieldset id="kbrSecRell" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label><input type="checkbox" id="kbrRellOn" checked> Relleno del medio (CreaturA)</label></legend>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
@@ -32988,7 +32991,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 12 · secciones (Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 13 · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33105,6 +33108,7 @@ try{
     this.passOn = new Map();  // nota tocada -> canal con que la mandamos (para soltarla igual)
     this.timer = null; this.ventana = 30;  // ms para juntar bajo y melodía tocados casi juntos
     this.rellenoOn = true;                    // casilla "Relleno del medio": apagada = no se agrega nada, suena solo lo tocado
+    this.juntar = false;                      // casilla "Juntar bajo y melodía": todo el teclado es una sola entrada (sin corte)
     this.densidad = 0;                        // 0 normal · 1 más · 2 mucho (ver densificar)
     this.genNotas = new Set();                // notas que toca "Seguir mi idea" (no las tocaste vos)
     this.sostener = function(){ return false; };  // true: sin bajo apretado, el acorde se mantiene (mientras la página sigue tu idea)
@@ -33112,9 +33116,10 @@ try{
   Relleno.prototype.ch = function(n){ return this.unCanal ? 0 : n; };
   Relleno.prototype.nota = function(on, n, v){
     if(on){
-      var canal = n < this.corte ? this.ch(1) : this.ch(2);
-      (n < this.corte ? this.bajos : this.melos).set(n, v);
-      if(n >= this.corte) this.ultMel = n;
+      var esBajo = !this.juntar && n < this.corte;   // juntas: todo va como melodía (canal 3 / instrumento de Melodía)
+      var canal = esBajo ? this.ch(1) : this.ch(2);
+      (esBajo ? this.bajos : this.melos).set(n, v);
+      if(!esBajo && !this.juntar) this.ultMel = n;
       this.vel = v; this.passOn.set(n, canal); this.enviar([0x90 | canal, n, v]);
     } else {
       this.bajos.delete(n); this.melos.delete(n);
@@ -33122,11 +33127,12 @@ try{
       if(this.passOn.has(n)){ this.enviar([0x80 | this.passOn.get(n), n, 0]); this.passOn.delete(n); }
     }
     var self = this; clearTimeout(this.timer);
-    if(!this.bajos.size) this.armonizar();
+    if(!this.bajos.size && !this.juntar) this.armonizar();
     else this.timer = setTimeout(function(){ self.timer = null; self.armonizar(); }, this.ventana);
   };
   Relleno.prototype.armonizar = function(){
     if(!this.rellenoOn){ if(this.cur || this.medio.length){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
+    if(this.juntar) return this.armonizarJunto();
     if(!this.bajos.size){ if(this.cur && !this.sostener()){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
     var bajo = Math.min.apply(null, Array.from(this.bajos.keys()));
     var mel = Array.from(this.melos.keys()); if(!mel.length && this.ultMel !== null) mel = [this.ultMel];
@@ -33146,6 +33152,25 @@ try{
     this.medio = voces.map(function(n){return [canal, n]});
     this.cur = {bajo: bajo, pcs: pcs};
     this.avisar({titulo: e.e.code + ' ' + e.e.name + ' (jerarquía ' + e.e.rank + ' de ' + e.e.total + ') · ' + pcs.map(function(p){return NOMBRES[p]}).join(' '), bajo: bajo, mel: mel, voces: voces});
+  };
+  // Juntas: no hay bajo ni melodía; el set tiene que contener todas las notas que suenan y el relleno va debajo
+  // de la más grave (hasta octava y media). El acorde cambia solo si una nota tocada sale del set.
+  Relleno.prototype.armonizarJunto = function(){
+    if(!this.melos.size){ if(this.cur && !this.sostener()){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
+    var notas = Array.from(this.melos.keys()), grave = Math.min.apply(null, notas);
+    var tPcs = Array.from(new Set(notas.map(function(n){ return n % 12; })));
+    var c = this.cur; if(this.forzar){ this.forzar = false; c = null; }
+    if(c && tPcs.every(function(p){ return c.pcs.indexOf(p) >= 0; })) return;
+    var e = this.elegir(grave % 12, tPcs.filter(function(p){ return p !== grave % 12; }));
+    if(!e){ this.soltarMedio(); this.cur = null; this.avisar({titulo: 'Ningún set del índice contiene ' + tPcs.map(function(p){return NOMBRES[p]}).join(' '), bajo: grave, mel: notas, voces: []}); return; }
+    var piso = grave - 24, pcs = e.pcs;   // bajo "virtual" dos octavas abajo (misma nota): el relleno queda debajo de lo que tocás
+    var voces = densificar(vocesMedio(pcs, piso, notas, this.corte, this.medio.map(function(x){return x[1]})), pcs, piso, notas, this.corte, this.densidad);
+    this.soltarMedio();
+    var canal = this.ch(0), vel = Math.max(1, Math.round(this.vel * 0.75)), self = this;
+    voces.forEach(function(n){ self.enviar([0x90 | canal, n, vel]); });
+    this.medio = voces.map(function(n){return [canal, n]});
+    this.cur = {bajo: grave, pcs: pcs};
+    this.avisar({titulo: e.e.code + ' ' + e.e.name + ' (jerarquía ' + e.e.rank + ' de ' + e.e.total + ') · ' + pcs.map(function(p){return NOMBRES[p]}).join(' '), bajo: grave, mel: notas, voces: voces, junto: true});
   };
   // Vuelve a atacar las voces del medio (ritmo propio del relleno mientras la página sigue tu idea).
   Relleno.prototype.reatacar = function(vel){
@@ -33215,7 +33240,7 @@ try{
       if(out){ try{ out.send(d); }catch(e){} }
     },
     avisar: function(i){
-      $('kbrNow').textContent = i ? i.titulo + '  ·  bajo ' + nom(i.bajo) + (i.mel.length ? '  ·  melodía ' + i.mel.map(nom).join(' ') : '') + '  ·  relleno ' + (i.voces.length ? i.voces.map(nom).join(' ') : '(nada que agregar)') : '—';
+      $('kbrNow').textContent = i ? i.titulo + (i.junto ? '  ·  tocás ' + i.mel.slice().sort(function(a, b){ return a - b; }).map(nom).join(' ') : '  ·  bajo ' + nom(i.bajo) + (i.mel.length ? '  ·  melodía ' + i.mel.map(nom).join(' ') : '')) + '  ·  relleno ' + (i.voces.length ? i.voces.map(nom).join(' ') : '(nada que agregar)') : '—';
     }
   });
   for(var n = 36; n <= 84; n++){ var op = document.createElement('option'); op.value = n; op.textContent = nom(n); $('kbrSplit').appendChild(op); }
@@ -33346,9 +33371,9 @@ try{
      notas vecinas, a veces saltea una), con las notas resueltas en el momento sobre el set que esté sonando. Dura al menos
      un compás y sigue a veces hasta 4. Si tocás esa voz, se corta al instante. Compás: el del Tempo; sin Tempo, 2 s. */
   var IDEA = { mem: { bajo: [], mel: [] }, held: { bajo: new Map(), mel: new Map() }, gen: { bajo: null, mel: null } };
-  function ideaModo(k){ if(!$('kbrIdea').checked) return false; var v = $('kbrIdeaVoz').value; return v === 'ambos' || v === k; }
+  function ideaModo(k){ if(!$('kbrIdea').checked) return false; if(R.juntar) return k === 'mel'; var v = $('kbrIdeaVoz').value; return v === 'ambos' || v === k; }
   function beatMs(){ return $('kbrTempo').checked ? 60000 / bpm() : 500; }
-  function vozDe(n){ return n < R.corte ? 'bajo' : 'mel'; }
+  function vozDe(n){ return R.juntar || n >= R.corte ? 'mel' : 'bajo'; }   // juntas: una sola voz
   function ideaActiva(){ return !!(IDEA.gen.bajo || IDEA.gen.mel); }
   R.sostener = ideaActiva;
   var todoOffBase = R.todoOff; R.todoOff = function(){ ideaPararTodo(); this.genNotas.clear(); todoOffBase.call(this); };
@@ -33361,7 +33386,7 @@ try{
   function ideaPararTodo(){ ideaParar('bajo'); ideaParar('mel'); }
   function ideaInfo(){
     var t = [];
-    if(IDEA.gen.bajo) t.push('bajo'); if(IDEA.gen.mel) t.push('melodía');
+    if(IDEA.gen.bajo) t.push('bajo'); if(IDEA.gen.mel) t.push(R.juntar ? 'todo junto' : 'melodía');
     var nota = [];
     if(!$('kbrTempo').checked) nota.push('sin Tempo el compás es de 2 s');
     if(!R.rellenoOn) nota.push('sin Relleno usa como escala las notas que tocaste');
@@ -33379,7 +33404,7 @@ try{
     }
   }
   function escala(k){
-    var pcs = R.cur ? R.cur.pcs : capActivo() ? CAP.pcs.slice() : null, lo = k === 'bajo' ? 28 : R.corte, hi = k === 'bajo' ? R.corte - 1 : 96, out = [];
+    var pcs = R.cur ? R.cur.pcs : capActivo() ? CAP.pcs.slice() : null, lo = k === 'bajo' || R.juntar ? 28 : R.corte, hi = k === 'bajo' ? R.corte - 1 : 96, out = [];
     if(!pcs){ pcs = []; IDEA.mem[k].forEach(function(x){ if(pcs.indexOf(x.n % 12) < 0) pcs.push(x.n % 12); }); }
     for(var m = lo; m <= hi; m++) if(pcs.indexOf(m % 12) >= 0) out.push(m);
     return out;
@@ -33452,7 +33477,17 @@ try{
       var canal = R.ch(0), vel = Math.max(1, Math.round(R.vel * 0.75));
       R.soltarMedio(); v.forEach(function(n){ R.enviar([0x90 | canal, n, vel]); }); R.medio = v.map(function(n){ return [canal, n]; });
     } });
-  $('kbrInf').addEventListener('change', function(){ this.blur(); ideaInfo(); });   // al destildar, termina al cerrar el ciclo en curso (si ya pasó 1 compás)
+  $('kbrInf').addEventListener('change', function(){ this.blur(); ideaInfo(); });
+  /* ---------- Juntar bajo y melodía ---------- (al cambiarla se cortan idea y notas: nada queda colgado ni mezclado) */
+  $('kbrJuntar').addEventListener('change', function(){
+    this.blur();
+    ideaPararTodo(); R.todoOff(); IDEA.mem = { bajo: [], mel: [] }; IDEA.held = { bajo: new Map(), mel: new Map() };
+    var LP = window.__LIVEPLAY; if(LP) sonando.forEach(function(h){ LP.noteOff(h); }); sonando.clear();
+    R.juntar = this.checked; R.avisar(null);
+    $('kbrSplit').disabled = $('kbrLearn').disabled = $('kbrIdeaVoz').disabled = this.checked;
+    $('kbrJuntarInfo').textContent = this.checked ? 'Una sola entrada: todo suena con el instrumento de Melodía (Live: canal 3); el relleno va debajo de tu nota más grave. El corte y "con Bajo / Melodía / Los dos" no se usan.' : 'Apagado: abajo del corte es bajo, arriba es melodía.';
+    ideaInfo();
+  });   // al destildar, termina al cerrar el ciclo en curso (si ya pasó 1 compás)
   /* ---------- Parar todo (botón o Esc): corta idea, batería y todas las notas, sin cambiar el resto de las casillas ---------- */
   function pararTodo(){
     ideaPararTodo();
