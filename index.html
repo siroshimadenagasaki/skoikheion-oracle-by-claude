@@ -33163,8 +33163,10 @@ try{
     if(c && tPcs.every(function(p){ return c.pcs.indexOf(p) >= 0; })) return;
     var e = this.elegir(grave % 12, tPcs.filter(function(p){ return p !== grave % 12; }));
     if(!e){ this.soltarMedio(); this.cur = null; this.avisar({titulo: 'Ningún set del índice contiene ' + tPcs.map(function(p){return NOMBRES[p]}).join(' '), bajo: grave, mel: notas, voces: []}); return; }
-    var piso = grave - 24, pcs = e.pcs;   // bajo "virtual" dos octavas abajo (misma nota): el relleno queda debajo de lo que tocás
-    var voces = densificar(vocesMedio(pcs, piso, notas, this.corte, this.medio.map(function(x){return x[1]})), pcs, piso, notas, this.corte, this.densidad);
+    // Nota más grave desde C3: el relleno va debajo de lo que tocás (bajo "virtual" dos octavas abajo, misma nota).
+    // Más grave que C3 (sería barro): la nota grave hace de piso y el relleno va arriba de ella, debajo del resto.
+    var pcs = e.pcs, piso = grave >= 48 ? grave - 24 : grave, arriba = grave >= 48 ? notas : notas.filter(function(n){ return n !== grave; });
+    var voces = densificar(vocesMedio(pcs, piso, arriba, this.corte, this.medio.map(function(x){return x[1]})), pcs, piso, arriba, this.corte, this.densidad);
     this.soltarMedio();
     var canal = this.ch(0), vel = Math.max(1, Math.round(this.vel * 0.75)), self = this;
     voces.forEach(function(n){ self.enviar([0x90 | canal, n, vel]); });
