@@ -32829,6 +32829,224 @@ try{
 })();
 </script>
 
+<!-- ===== TECLADO EN VIVO: tocás bajo (izquierda) y melodía (derecha) en un teclado MIDI; la página rellena el medio con la regla de CreaturA y todo sale a Live ===== -->
+<div id="kbrBar" style="margin:28px auto 12px;max-width:760px;padding:14px 16px;border:1px solid var(--gold,#c9a24a);border-radius:12px;font:13px/1.45 system-ui,sans-serif;">
+  <div style="text-align:center;">
+    <button type="button" id="kbrBtn" aria-pressed="false" style="padding:9px 18px;border-radius:999px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;font:600 14px system-ui,sans-serif;cursor:pointer;">&#127929; TECLADO EN VIVO &rarr; RELLENO CREATURA &rarr; LIVE</button>
+  </div>
+  <div id="kbrBody" hidden style="margin-top:10px;">
+    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:flex-end;">
+      <label>Teclado MIDI<br><select id="kbrIn" style="max-width:220px;"></select></label>
+      <label>Hacia Live<br><select id="kbrOut" style="max-width:220px;"></select></label>
+      <label>Corte bajo / melodía<br><select id="kbrSplit"></select></label>
+      <button type="button" id="kbrLearn" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">Elegir tocando</button>
+      <label><input type="checkbox" id="kbrOneCh"> Todo por el canal 1</label>
+    </div>
+    <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
+    <div id="kbrStatus" style="margin-top:6px;text-align:center;opacity:.85;"></div>
+    <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
+    <div style="margin-top:6px;text-align:center;opacity:.7;">Canales: bajo 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT). En Live: una pista por canal, MIDI From = IAC con ese canal, armada o Monitor = In.</div>
+  </div>
+</div>
+<script>
+(function(){
+  /* ---------- reglas (sin DOM) ---------- */
+  var NOMBRES = ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+  /* Regla de CreaturA (pickSetByHierarchy + randomFillBella de esta página), en vivo:
+     solo sets del índice del libro (SET_HIERARCHY_DATA), de 3 hasta maxN notas, filtrados
+     por el dial de Disonancia; de esos, solo los que contienen el bajo y la melodía que
+     suenan (en cualquier tónica). Se sortea la cantidad de notas al azar y, dentro de
+     ella, el set con peso setHierarchyWeight (1/rank): más probable cuanto mayor jerarquía. */
+  function elegirCreaturA(dep, bajoPc, melPcs, maxN, rnd){
+    rnd = rnd || Math.random;
+    var need = [bajoPc].concat(melPcs), porCard = {};
+    function juntar(desde, hasta){
+      for(var card = desde; card <= hasta; card++){
+        var pool = dep.setsByHierarchy(card);
+        if(dep.DISS && dep.DISS.on && dep.DISS.on()) pool = dep.DISS.near(pool, function(e){ var p = dep.setHierarchyPcs(e.code, 0); return p ? dep.DISS.pos(p) : 50; }, 3);
+        pool.forEach(function(e){
+          var vistos = {};
+          for(var t = 0; t < 12; t++){
+            var pcs = dep.setHierarchyPcs(e.code, t); if(!pcs) return;
+            var k = pcs.join(','); if(vistos[k]) continue; vistos[k] = 1;
+            var s = new Set(pcs);
+            if(need.every(function(p){return s.has(p)})) (porCard[card] = porCard[card] || []).push({e: e, pcs: pcs});
+          }
+        });
+      }
+    }
+    juntar(3, maxN);
+    if(!Object.keys(porCard).length) juntar(maxN + 1, 8);   // nada entra en el slider: se permite más notas
+    var cards = Object.keys(porCard); if(!cards.length) return null;
+    var cand = porCard[cards[Math.floor(rnd() * cards.length)]];
+    // peso por clase (1/rank); si la clase entra en varias tónicas, se reparte entre ellas
+    var nPorCode = {}; cand.forEach(function(c){ nPorCode[c.e.code] = (nPorCode[c.e.code] || 0) + 1; });
+    var w = cand.map(function(c){ return dep.setHierarchyWeight(c.e) / nPorCode[c.e.code]; });
+    var r = rnd() * w.reduce(function(a, b){return a + b}, 0);
+    for(var i = 0; i < cand.length; i++){ r -= w[i]; if(r < 0) return cand[i]; }
+    return cand[cand.length - 1];
+  }
+
+  /* Voces del medio: notas del set que no son el bajo ni la melodía, entre los dos.
+     Disposición con las mismas reglas que usa Composer (elegirVoicing / voiceLeadingCost):
+     sin acorde previo, la más compacta y centrada; con acorde previo, la que menos se mueve. */
+  function costoConduccion(prev, cand){
+    if(!prev || !prev.length) return 0;
+    if(prev.length === cand.length){
+      var best = Infinity;
+      (function perm(arr, k){
+        if(k === arr.length){ var c = 0; for(var i = 0; i < arr.length; i++) c += Math.abs(prev[i] - arr[i]); if(c < best) best = c; return; }
+        for(var j = k; j < arr.length; j++){ var x = arr.slice(); var tmp = x[k]; x[k] = x[j]; x[j] = tmp; perm(x, k + 1); }
+      })(cand.slice(), 0);
+      return best;
+    }
+    var n = Math.min(prev.length, cand.length), cost = Math.abs(prev.length - cand.length) * 5;
+    for(var k = 0; k < n; k++) cost += Math.abs(prev[k] - cand[k]);
+    return cost;
+  }
+  function vocesMedio(setPcs, bajo, melodia, corte, prev){
+    var sacar = new Set([bajo % 12].concat(melodia.map(function(n){return n % 12})));
+    var techo = melodia.length ? Math.min.apply(null, melodia) : corte + 7;
+    var piso = Math.max(bajo + 1, techo - 19);           // hasta octava y media debajo de la melodía
+    var pcs = setPcs.filter(function(pc){return !sacar.has(pc)});
+    if(!pcs.length) return [];
+    var opciones = pcs.map(function(pc){
+      var o = []; for(var n = piso; n < techo; n++) if(n % 12 === pc) o.push(n);
+      if(!o.length){ var m = piso + ((pc - piso) % 12 + 12) % 12; o.push(m >= techo ? m - 12 : m); }
+      return o;
+    });
+    var mejor = null, mejorScore = Infinity, centro = (piso + techo) / 2;
+    (function rec(i, acc){
+      if(i === opciones.length){
+        var v = acc.slice().sort(function(a,b){return a-b});
+        var score = prev && prev.length ? costoConduccion(prev, v) * 10 + (v[v.length - 1] - v[0])
+                                        : (v[v.length - 1] - v[0]) * 10 + Math.abs(v.reduce(function(a,b){return a+b}, 0) / v.length - centro);
+        if(score < mejorScore){ mejorScore = score; mejor = v; }
+        return;
+      }
+      opciones[i].forEach(function(n){ acc.push(n); rec(i + 1, acc); acc.pop(); });
+    })(0, []);
+    return mejor.filter(function(n){return n >= 0 && n <= 127});
+  }
+
+  function Relleno(o){
+    this.enviar = o.enviar; this.avisar = o.avisar || function(){};
+    this.corte = 54; this.unCanal = false; this.elegir = o.elegir;   // elegir(bajoPc, melPcs) -> {e, pcs} | null
+    this.bajos = new Map(); this.melos = new Map(); this.ultMel = null;
+    this.cur = null; this.medio = []; this.vel = 90;
+    this.passOn = new Map();  // nota tocada -> canal con que la mandamos (para soltarla igual)
+    this.timer = null; this.ventana = 30;  // ms para juntar bajo y melodía tocados casi juntos
+  }
+  Relleno.prototype.ch = function(n){ return this.unCanal ? 0 : n; };
+  Relleno.prototype.nota = function(on, n, v){
+    if(on){
+      var canal = n < this.corte ? this.ch(1) : this.ch(2);
+      (n < this.corte ? this.bajos : this.melos).set(n, v);
+      if(n >= this.corte) this.ultMel = n;
+      this.vel = v; this.passOn.set(n, canal); this.enviar([0x90 | canal, n, v]);
+    } else {
+      this.bajos.delete(n); this.melos.delete(n);
+      if(!this.bajos.size && !this.melos.size) this.ultMel = null;  // gesto nuevo: no arrastrar la melodía anterior
+      if(this.passOn.has(n)){ this.enviar([0x80 | this.passOn.get(n), n, 0]); this.passOn.delete(n); }
+    }
+    var self = this; clearTimeout(this.timer);
+    if(!this.bajos.size) this.armonizar();
+    else this.timer = setTimeout(function(){ self.timer = null; self.armonizar(); }, this.ventana);
+  };
+  Relleno.prototype.armonizar = function(){
+    if(!this.bajos.size){ if(this.cur){ this.soltarMedio(); this.cur = null; this.avisar(null); } return; }
+    var bajo = Math.min.apply(null, Array.from(this.bajos.keys()));
+    var mel = Array.from(this.melos.keys()); if(!mel.length && this.ultMel !== null) mel = [this.ultMel];
+    var melPcs = Array.from(new Set(mel.map(function(n){return n % 12})));
+    var c = this.cur;
+    // se cambia de acorde solo si cambió el bajo o la melodía salió del set que suena
+    if(c && c.bajo === bajo && melPcs.every(function(p){return c.pcs.indexOf(p) >= 0})) return;
+    var e = this.elegir(bajo % 12, melPcs);
+    if(!e){ this.soltarMedio(); this.cur = null; this.avisar({titulo: 'Ningún set del índice contiene ' + [bajo % 12].concat(melPcs).map(function(p){return NOMBRES[p]}).join(' '), bajo: bajo, mel: mel, voces: []}); return; }
+    var pcs = e.pcs, voces = vocesMedio(pcs, bajo, mel, this.corte, this.medio.map(function(x){return x[1]}));
+    this.soltarMedio();
+    var canal = this.ch(0), vel = Math.max(1, Math.round(this.vel * 0.75)), self = this;
+    voces.forEach(function(n){ self.enviar([0x90 | canal, n, vel]); });
+    this.medio = voces.map(function(n){return [canal, n]});
+    this.cur = {bajo: bajo, pcs: pcs};
+    this.avisar({titulo: e.e.code + ' ' + e.e.name + ' (jerarquía ' + e.e.rank + ' de ' + e.e.total + ') · ' + pcs.map(function(p){return NOMBRES[p]}).join(' '), bajo: bajo, mel: mel, voces: voces});
+  };
+  Relleno.prototype.soltarMedio = function(){
+    var self = this; this.medio.forEach(function(x){ self.enviar([0x80 | x[0], x[1], 0]); }); this.medio = [];
+  };
+  Relleno.prototype.todoOff = function(){
+    var self = this; this.soltarMedio();
+    this.passOn.forEach(function(canal, n){ self.enviar([0x80 | canal, n, 0]); });
+    this.passOn.clear(); this.bajos.clear(); this.melos.clear(); this.cur = null; clearTimeout(this.timer);
+  };
+  window.__STK_RELLENO = {elegirCreaturA: elegirCreaturA, vocesMedio: vocesMedio, costoConduccion: costoConduccion, Relleno: Relleno, NOMBRES: NOMBRES};
+  if(typeof document === 'undefined' || !document.getElementById('kbrBtn')) return;
+
+  /* ---------- página ---------- */
+  var $ = function(id){ return document.getElementById(id); };
+  var nom = function(n){ return NOMBRES[n % 12] + (Math.floor(n / 12) - 1); };
+  var access = null, inp = null, out = null, on = false, aprender = false;
+  function maxNotas(){ var sl = $('multiSetsRandomMax'), n = sl ? parseInt(sl.value, 10) : 4; return (n >= 3 && n <= 8) ? n : 4; }
+  var DEP = {setsByHierarchy: setsByHierarchy, setHierarchyPcs: setHierarchyPcs, setHierarchyWeight: setHierarchyWeight, DISS: window.DISS};
+  function say(t){ $('kbrStatus').textContent = t; }
+  function ls(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){} }
+  var R = new Relleno({
+    elegir: function(bajoPc, melPcs){ return elegirCreaturA(DEP, bajoPc, melPcs, maxNotas()); },
+    enviar: function(d){ if(out){ try{ out.send(d); }catch(e){} } },
+    avisar: function(i){
+      $('kbrNow').textContent = i ? i.titulo + '  ·  bajo ' + nom(i.bajo) + (i.mel.length ? '  ·  melodía ' + i.mel.map(nom).join(' ') : '') + '  ·  relleno ' + (i.voces.length ? i.voces.map(nom).join(' ') : '(nada que agregar)') : '—';
+    }
+  });
+  for(var n = 36; n <= 84; n++){ var op = document.createElement('option'); op.value = n; op.textContent = nom(n); $('kbrSplit').appendChild(op); }
+  R.corte = +(ls('kbrSplit') || 54); $('kbrSplit').value = R.corte;
+  $('kbrSplit').addEventListener('change', function(){ R.todoOff(); R.corte = +this.value; ls('kbrSplit', this.value); this.blur(); });
+  $('kbrOneCh').addEventListener('change', function(){ R.todoOff(); R.unCanal = this.checked; this.blur(); });
+  $('kbrLearn').addEventListener('click', function(){ aprender = true; say('Tocá en el teclado MIDI la primera nota de la melodía…'); });
+
+  function llenar(sel, lista, guardado, pref){
+    var prev = sel.value; sel.innerHTML = '';
+    lista.forEach(function(p){ var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+    var pick = lista.find(function(p){return p.id === prev}) || lista.find(function(p){return p.name === guardado}) || (pref && lista.find(function(p){return pref.test(p.name)})) || lista[0];
+    if(pick) sel.value = pick.id;
+  }
+  function puertos(){
+    llenar($('kbrIn'), Array.from(access.inputs.values()).filter(function(p){return !/IAC/i.test(p.name)}), ls('kbrIn'));
+    llenar($('kbrOut'), Array.from(access.outputs.values()), ls('kbrOut'), /IAC/i);
+    usar();
+  }
+  function usar(){
+    R.todoOff();
+    if(inp) inp.onmidimessage = null;
+    inp = access.inputs.get($('kbrIn').value) || null; out = access.outputs.get($('kbrOut').value) || null;
+    if(inp){ ls('kbrIn', inp.name); inp.onmidimessage = function(e){
+      var d = e.data, st = d[0] & 0xF0;
+      if(st === 0x90 && d[2] > 0){
+        if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
+        R.nota(true, d[1], d[2]);
+      } else if(st === 0x80 || st === 0x90) R.nota(false, d[1]);
+      else if(st === 0xB0 || st === 0xE0){ (R.unCanal ? [0] : [0, 1, 2]).forEach(function(c){ if(out) out.send([st | c, d[1], d[2]]); }); }  // pedal y pitch bend: a los 3 canales
+    }; }
+    if(out) ls('kbrOut', out.name);
+    estado();
+  }
+  function estado(){
+    if(!inp) return say('No veo el teclado MIDI. Conectalo (se detecta solo).');
+    if(!out) return say('No hay salida MIDI: activá el Driver IAC en Configuración de Audio MIDI.');
+    say('Listo: ' + inp.name + ' → ' + out.name + '. Abajo de ' + nom(R.corte) + ' = bajo, desde ' + nom(R.corte) + ' = melodía.');
+  }
+  $('kbrIn').addEventListener('change', function(){ usar(); this.blur(); });
+  $('kbrOut').addEventListener('change', function(){ usar(); this.blur(); });
+  $('kbrBtn').addEventListener('click', function(){
+    on = !on; this.setAttribute('aria-pressed', String(on)); $('kbrBody').hidden = !on;
+    if(!on){ R.todoOff(); if(inp) inp.onmidimessage = null; return; }
+    if(!navigator.requestMIDIAccess) return say('Este navegador no tiene MIDI. Usá Chrome.');
+    navigator.requestMIDIAccess({sysex: false}).then(function(a){ access = a; a.onstatechange = puertos; puertos(); },
+      function(e){ say('Chrome no dio permiso de MIDI (' + (e && e.message || e) + ').'); });
+  });
+  window.addEventListener('beforeunload', function(){ R.todoOff(); });
+})();
+</script>
+
 <!-- ===== MIDI INSTRUMENT: la pagina manda MIDI en vivo (Web MIDI) a un puerto virtual -> Ableton Live como modulo de sonidos ===== -->
 <div id="midiInstrumentBar" style="margin:28px auto 36px;max-width:760px;padding:14px 16px;border:1px solid var(--gold,#c9a24a);border-radius:12px;text-align:center;font:13px/1.4 system-ui,sans-serif;">
   <button type="button" id="midiInstrumentBtn" aria-pressed="false" style="padding:9px 18px;border-radius:999px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;font:600 14px system-ui,sans-serif;cursor:pointer;">&#127929; MIDI INSTRUMENT</button>
