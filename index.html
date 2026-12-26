@@ -23133,7 +23133,8 @@ function runAnalysis() {
     function diag(track){
       var T = TRACK[track], key = T && mixPresets[T.preset], idx = key != null ? sm2PresetIdxFor(key) : -1, r = idx >= 0 ? sm2ResolveFontAndProgram(key) : null;
       var g = null; try{ if(audioCtx){ var gs = ensureInstrumentGains(audioCtx); g = gs[T.gain] ? gs[T.gain].gain.value : null; } }catch(_e){}
-      return { key: key, presetIdx: idx, font: !!(r && r.font), tag: r && r.tag, volumen: g, audio: audioCtx ? audioCtx.state : 'sin crear' };
+      var mg = null; try{ mg = masterGain ? masterGain.gain.value : null; }catch(_e){}
+      return { key: key, presetIdx: idx, font: !!(r && r.font), tag: r && r.tag, volumen: g, general: mg, audio: audioCtx ? audioCtx.state : 'sin crear' };
     }
     return { noteOn: noteOn, noteOff: noteOff, soundfontOk: soundfontOk, latencia: latencia, diag: diag };
   })();
@@ -32924,6 +32925,7 @@ try{
       <label id="kbrOutLbl">Hacia Live<br><select id="kbrOut" style="max-width:220px;"></select></label>
       <label>Corte bajo / melodía<br><select id="kbrSplit"></select></label>
       <button type="button" id="kbrLearn" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">Elegir tocando</button>
+      <button type="button" id="kbrTest" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#128264; Nota de prueba</button>
       <label id="kbrOneChLbl"><input type="checkbox" id="kbrOneCh"> Todo por el canal 1</label>
     </div>
     <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
@@ -32931,7 +32933,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 5 · sonido en la página + diagnóstico</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 6 · sonido en la página + diagnóstico + nota de prueba</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33097,6 +33099,7 @@ try{
       ['bass', 'melody', 'chord'].forEach(function(t, i){
         var d = LP.diag(t), nom = ['Bajo', 'Melodía', 'Armonía'][i];
         if(d.volumen !== null && d.volumen < 0.0001) L.push('⚠ ' + nom + ' en 0% en el Mixer');
+        if(i === 0 && d.general !== null) L.push('Volumen general: ' + Math.round(d.general * 100) + '%' + (d.general < 0.0001 ? ' ⚠' : ''));
       });
       if(window.__midiOnly) L.push('⚠ MIDI INSTRUMENT prendido: apagalo para que suene la página');
     }
@@ -33133,6 +33136,15 @@ try{
     mostrarLatencia();
   }
   $('kbrDest').addEventListener('change', function(){ aplicarDestino(); this.blur(); });
+  // Nota de prueba (sin teclado): bajo C2 + relleno E3 G3 + melodía C5 durante 1,2 s, por donde diga "Suena en".
+  $('kbrTest').addEventListener('click', function(){
+    this.blur();
+    try{ if(typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state !== 'running') c.resume(); } }catch(_e){}
+    var notas = [[1, 36], [0, 52], [0, 55], [2, 72]];
+    notas.forEach(function(x){ R.enviar([0x90 | x[0], x[1], 90]); });
+    setTimeout(function(){ notas.forEach(function(x){ R.enviar([0x80 | x[0], x[1], 0]); }); diagnostico(); }, 1200);
+    $('kbrLast').textContent = 'Nota de prueba (sin teclado): si esto suena y el teclado no, el problema está en el MIDI.';
+  });
   $('kbrLearn').addEventListener('click', function(){ aprender = true; say('Tocá en el teclado MIDI la primera nota de la melodía…'); });
 
   function llenar(sel, lista, guardado, pref){
