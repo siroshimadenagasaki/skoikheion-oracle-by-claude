@@ -23102,13 +23102,16 @@ function runAnalysis() {
           voces.push({ src: src, env: env, release: release });
         });
       }
-      if(!voces.length){   // SoundFont no listo o nota fuera de rango: tono simple sostenido de respaldo
-        var o = ctx.createOscillator(), e = ctx.createGain();
-        o.type = track === "bass" ? "sine" : "triangle"; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
-        e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(gain * 0.6, t0 + 0.01);
-        o.connect(e); e.connect(dest); o.start(t0); trackVoice(o);
-        o.onended = function(){ try{ o.disconnect(); e.disconnect(); }catch(_e){} };
-        voces.push({ src: o, env: e, release: 0.15, respaldo: true });
+      if(!voces.length){
+        // Preset de sintetizador (ej. Bajo = "synthBass") o SoundFont no listo: la misma voz que usa Composer
+        // (voiceFamilyFor), con duración larga dentro de un nodo propio que noteOff() apaga. Ataque acortado
+        // a 20 ms para tocar en vivo.
+        var fam = voiceFamilyFor(key, T.fam), og = ctx.createGain(), op = fam.mk(30);
+        op.attack = Math.min(op.attack != null ? op.attack : 0.02, 0.02);
+        op.peakGain = (op.peakGain != null ? op.peakGain : 0.15) * (v / 96);
+        og.connect(dest);
+        fam.fn(ctx, og, midi, t0, 30, op);
+        voces.push({ src: null, env: og, release: Math.max(0.08, Math.min(0.5, op.release != null ? op.release : 0.2)), synth: true });
       }
       return { voces: voces, ctx: ctx };
     }
@@ -23119,7 +23122,8 @@ function runAnalysis() {
         var g = x.env.gain;
         try{ if(g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t); else { var cur = g.value; g.cancelScheduledValues(t); g.setValueAtTime(cur, t); } }catch(_e){}
         g.linearRampToValueAtTime(0.0001, t + x.release);
-        try{ x.src.stop(t + x.release + 0.05); }catch(_e){}
+        if(x.src){ try{ x.src.stop(t + x.release + 0.05); }catch(_e){} }
+        else setTimeout(function(){ try{ x.env.disconnect(); }catch(_e){} }, (x.release + 0.1) * 1000);   // voz de sintetizador: se desconecta y deja de sonar
       });
     }
     function latencia(){
@@ -33083,7 +33087,7 @@ try{
     var LP = window.__LIVEPLAY, L = LP && LP.latencia();
     $('kbrLat').textContent = destino !== 'page' ? '' : !L ? '' :
       'Retraso del audio que informa Chrome (estimado): ' + Math.round(L.base + L.salida) + ' ms (base ' + Math.round(L.base) + ' + salida ' + Math.round(L.salida) + '). ' +
-      (LP.soundfontOk() ? '' : '⚠ SoundFonts no listos (o MIDI INSTRUMENT prendido): suena un tono simple de respaldo.');
+      (LP.soundfontOk() ? '' : '⚠ SoundFonts no listos (o MIDI INSTRUMENT prendido): suenan los sintetizadores de respaldo de Composer.');
   }
   var R = new Relleno({
     elegir: function(bajoPc, melPcs){ return elegirCreaturA(DEP, bajoPc, melPcs, maxNotas()); },
