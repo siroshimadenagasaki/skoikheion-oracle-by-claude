@@ -23136,7 +23136,34 @@ function runAnalysis() {
       var mg = null; try{ mg = masterGain ? masterGain.gain.value : null; }catch(_e){}
       return { key: key, presetIdx: idx, font: !!(r && r.font), tag: r && r.tag, volumen: g, general: mg, audio: audioCtx ? audioCtx.state : 'sin crear' };
     }
-    return { noteOn: noteOn, noteOff: noteOff, soundfontOk: soundfontOk, latencia: latencia, diag: diag };
+    // Batería para el teclado en vivo: un patrón sorteado por el mismo generador de Creatura (buildDrumEvents,
+    // con los checkboxes de Rhythm tal como estén) y un golpe con el kit de Drums del mixer (mismas ganancias que Composer).
+    function drumPattern(){
+      var evs = buildDrumEvents(NUM_BARS).map(function(ev){
+        return { type: ev.type, open: !!ev.open, midi: ev.midi, vel: ev.vel, note: drumMidiFor(ev), startBeat: ev.startBeat };
+      }).filter(function(ev){ return isFinite(ev.startBeat) && ev.startBeat >= 0; });
+      evs.sort(function(a, b){ return a.startBeat - b.startBeat; });
+      return { evs: evs, beats: RHYTHM.total() || NUM_BARS * BEATS_PER_BAR, bars: NUM_BARS };
+    }
+    var TOMS = [41, 43, 45, 47, 48, 50];
+    function drumHit(ev, t){
+      var ctx = ctxNow(); if(!ctx) return;
+      var gains = ensureInstrumentGains(ctx), kitKey = mixPresets.drum || "kit", sm2Active = soundfontOk();
+      var jt = sm2Active && drumKitIsJazzTraps(kitKey), vs = (ev.vel != null ? ev.vel : 96) / 96;
+      var g = (ev.type === "kick" ? 0.34 : ev.type === "snare" ? 0.26 : ev.type === "rimshot" ? 0.2 : (ev.open ? 0.2 : 0.15)) * vs;
+      var d = ev.type === "kick" ? 0.3 : ev.type === "snare" ? 0.25 : ev.type === "rimshot" ? 0.12 : (ev.open ? 0.5 : 0.15);
+      if(ev.midi === 51 || ev.midi === 53 || ev.midi === 59) d = 0.9;
+      else if(ev.midi === 49 || ev.midi === 57 || ev.midi === 55) d = 1.4;
+      else if(TOMS.indexOf(ev.midi) >= 0) d = 0.45;
+      t = Math.max(t, ctx.currentTime);
+      if(sm2Active && playSM2Voice(ctx, gains.drum, kitKey, drumNoteForKit(jt, ev.note, ev), t, d, g, ev.vel)) return;
+      if(ev.type === "kick") playKickDrum(ctx, gains.drum, t, vs);
+      else if(ev.type === "snare") playSnareDrum(ctx, gains.drum, t, vs);
+      else if(ev.type === "rimshot") playRimShot(ctx, gains.drum, t, vs);
+      else if(ev.type === "hihat") playHihat(ctx, gains.drum, t, ev.open, vs);
+    }
+    function drumVolumen(){ try{ var c = audioCtx; if(!c) return null; var gs = ensureInstrumentGains(c); return gs.drum ? gs.drum.gain.value : null; }catch(_e){ return null; } }
+    return { noteOn: noteOn, noteOff: noteOff, soundfontOk: soundfontOk, latencia: latencia, diag: diag, drumPattern: drumPattern, drumHit: drumHit, drumVolumen: drumVolumen };
   })();
 
   function playPadVoice(ctx, dest, midi, startTime, duration, opts){
@@ -32928,12 +32955,18 @@ try{
       <button type="button" id="kbrTest" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#128264; Nota de prueba</button>
       <label id="kbrOneChLbl"><input type="checkbox" id="kbrOneCh"> Todo por el canal 1</label>
     </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:center;margin-top:10px;">
+      <label title="Tildado: suena una batería de Creatura en loop al tempo elegido, por donde diga &quot;Suena en&quot; (en Live, canal 10). El relleno sigue tus notas, no espera al compás."><input type="checkbox" id="kbrTempo"> Tempo</label>
+      <label>BPM <input type="number" id="kbrBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
+      <button type="button" id="kbrOtraBat" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#127922; Otra batería</button>
+      <span id="kbrBatInfo" style="opacity:.8;"></span>
+    </div>
     <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
     <div id="kbrStatus" style="margin-top:6px;text-align:center;opacity:.85;"></div>
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 7 · sonido en la página + diagnóstico + nota de prueba + aviso de audio en pausa</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 8 · sonido en la página + nota de prueba + batería con tempo (Creatura)</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33150,6 +33183,48 @@ try{
     setTimeout(function(){ notas.forEach(function(x){ R.enviar([0x80 | x[0], x[1], 0]); }); diagnostico(); }, 1200);
     $('kbrLast').textContent = 'Nota de prueba (sin teclado): si esto suena y el teclado no, el problema está en el MIDI.';
   });
+  /* ---------- batería con tempo fijo (opcional) ---------- */
+  // Patrón sorteado por el generador de batería de Creatura (window.__LIVEPLAY.drumPattern), en loop.
+  // Se programa con 120 ms de anticipación cada 25 ms. Página: kit de Drums del mixer. Live: canal 10.
+  var bat = { pat: null, timer: null, t0: 0, k: 0, i: 0, spb: 0.6 };
+  function bpm(){ var v = parseInt($('kbrBpm').value, 10); return (v >= 40 && v <= 240) ? v : 100; }
+  function batGolpe(ev, tms){
+    if(destino === 'page'){
+      var LP = window.__LIVEPLAY, c = typeof audioCtx !== 'undefined' ? audioCtx : null; if(!LP) return;
+      LP.drumHit(ev, (c ? c.currentTime : 0) + Math.max(0, tms - performance.now()) / 1000);
+    } else if(out){
+      var v = Math.max(1, Math.min(127, Math.round(ev.vel != null ? ev.vel : 96)));
+      try{ out.send([0x99, ev.note, v], tms); out.send([0x89, ev.note, 0], tms + 80); }catch(_e){}
+    }
+  }
+  function batTick(){
+    var p = bat.pat; if(!p || !p.evs.length) return;
+    var hasta = performance.now() + 120, ms = bat.spb * 1000;
+    for(var guard = 0; guard < 500; guard++){
+      var ev = p.evs[bat.i], tms = bat.t0 + (bat.k * p.beats + ev.startBeat) * ms;
+      if(tms > hasta) break;
+      if(tms > performance.now() - 30) batGolpe(ev, tms);   // si la pestaña se trabó, no se amontonan golpes viejos
+      if(++bat.i >= p.evs.length){ bat.i = 0; bat.k++; }
+    }
+  }
+  function batArrancar(nuevo){
+    clearInterval(bat.timer); bat.timer = null;
+    if(!$('kbrTempo').checked){ $('kbrBatInfo').textContent = ''; return; }
+    var LP = window.__LIVEPLAY;
+    if(!LP || !LP.drumPattern){ $('kbrBatInfo').textContent = '⚠ Falta el generador de batería.'; return; }
+    try{ if(typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state !== 'running') c.resume(); } }catch(_e){}
+    if(nuevo || !bat.pat){ try{ bat.pat = LP.drumPattern(); }catch(e){ $('kbrBatInfo').textContent = '⚠ No se pudo sortear la batería: ' + e.message; return; } }
+    bat.spb = 60 / bpm(); bat.t0 = performance.now() + 100; bat.k = 0; bat.i = 0;
+    $('kbrBatInfo').textContent = bat.pat.evs.length
+      ? 'Batería: ' + bat.pat.bars + ' compases en loop · ' + bpm() + ' BPM' + (destino === 'live' ? ' · canal 10' : '')
+      : '⚠ La batería salió vacía (¿Drums apagado o Drum solo?). Probá "Otra batería".';
+    bat.timer = setInterval(batTick, 25); batTick();
+  }
+  $('kbrTempo').addEventListener('change', function(){ this.blur(); batArrancar(false); });
+  $('kbrBpm').addEventListener('change', function(){ if($('kbrTempo').checked) batArrancar(false); });
+  $('kbrOtraBat').addEventListener('click', function(){ this.blur(); if(!$('kbrTempo').checked){ $('kbrTempo').checked = true; } batArrancar(true); });
+  $('kbrDest').addEventListener('change', function(){ if($('kbrTempo').checked) batArrancar(false); });
+
   $('kbrLearn').addEventListener('click', function(){ aprender = true; say('Tocá en el teclado MIDI la primera nota de la melodía…'); });
 
   function llenar(sel, lista, guardado, pref){
