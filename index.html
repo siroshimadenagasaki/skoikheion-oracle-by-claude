@@ -32933,7 +32933,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 6 · sonido en la página + diagnóstico + nota de prueba</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 7 · sonido en la página + diagnóstico + nota de prueba + aviso de audio en pausa</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33103,8 +33103,13 @@ try{
       });
       if(window.__midiOnly) L.push('⚠ MIDI INSTRUMENT prendido: apagalo para que suene la página');
     }
+    else L.push('Suena en: Live (la página no hace sonido; para oírla acá elegí "Página")');
     $('kbrDiag').textContent = L.join(' · ');
   }
+  // Chrome no deja arrancar el audio con notas MIDI, solo con un clic o una tecla: cualquier clic o tecla en la página lo habilita.
+  ['pointerdown', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function(){
+    try{ if(destino === 'page' && typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state === 'suspended' && !window.__rpPaused) c.resume(); } }catch(_e){}
+  }, true); });
   $('kbrBody').addEventListener('click', function(){ try{ if(typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state !== 'running') c.resume().then(diagnostico); } }catch(_e){} });
   setInterval(function(){ if(on) diagnostico(); }, 1000);
   function mostrarLatencia(){
@@ -33166,6 +33171,8 @@ try{
       var d = e.data, st = d[0] & 0xF0;
       if(st === 0x90 || st === 0x80) $('kbrLast').textContent = 'Llega del teclado: ' + (st === 0x90 && d[2] > 0 ? 'nota ' + nom(d[1]) + ' fuerza ' + d[2] : 'suelta ' + nom(d[1])) + ' (canal ' + ((d[0] & 15) + 1) + ') ✓';
       if(st === 0x90 && d[2] > 0){
+        if(destino === 'page'){ var cx = typeof audioCtx !== 'undefined' ? audioCtx : null;
+          if(cx && cx.state !== 'running') say('⚠ Chrome tiene el audio en pausa: hacé un clic en cualquier parte de la página y volvé a tocar.'); }
         if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
         R.nota(true, d[1], d[2]);
       } else if(st === 0x80 || st === 0x90) R.nota(false, d[1]);
