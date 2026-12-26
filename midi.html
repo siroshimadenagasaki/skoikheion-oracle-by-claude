@@ -51,13 +51,21 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding
     <div><label for="outSel">Hacia Live (salida)</label><select id="outSel"></select></div>
   </div>
   <div class="row">
-    <div><label for="modo">Con 3 o más notas</label>
-      <select id="modo"><option value="acorde">Mandar el acorde del libro</option><option value="identificar">Solo identificar (pasan mis notas)</option></select></div>
+    <div><label for="modo">Regla</label>
+      <select id="modo">
+        <option value="acorde">Acorde del libro (3+ notas)</option>
+        <option value="funcion">1 · La misma nota cambia de función (1 nota)</option>
+        <option value="completar">2 · Completar (2 notas)</option>
+        <option value="crecer">3 · Crecer por supersets (3+ notas)</option>
+        <option value="variar">4 · Variar la digitación (3+ notas)</option>
+        <option value="identificar">Solo identificar (pasan mis notas)</option>
+      </select></div>
     <div><label for="ventana">Juntar notas de un acorde (ms)</label><input id="ventana" type="number" min="5" max="200" value="30" style="width:90px"></div>
   </div>
   <div class="row">
     <div><label><input type="checkbox" id="escuchar" checked> Sonar también en esta página (para probar sin Live)</label></div>
   </div>
+  <p class="sub" id="ayudaRegla"></p>
   <p id="estado">Cargando el libro…</p>
   <p id="salidaEstado" class="warn">Salida a Live: sin conectar. Apretá “Conectar MIDI”.</p>
 </div>
@@ -157,7 +165,7 @@ var SK_MIDI = (function(){
 
   /* Digitación del libro para el set, transpuesta a lo tocado. Prefiere la del mismo
      modo (mismo bajo) y, entre esas, la más completa. null si el libro no trae. */
-  function acordeDelLibro(ch, t, tocadas, tuning){
+  function todasLasDigitaciones(ch, t, tocadas, tuning){
     var base = new Set(ch._base), bajo = Math.min.apply(null, tocadas), relBajo = ((bajo - t) % 12 + 12) % 12, cand = [];
     (ch.open || []).forEach(function(o){
       var notas = o.notes.map(function(x){return tuning[x[0]] + x[1]}).sort(function(a,b){return a-b});
@@ -172,11 +180,82 @@ var SK_MIDI = (function(){
       if(to === null) return;
       cand.push({mismoModo: ((notas[0] - to) % 12 + 12) % 12 === relBajo, n: pcs.size, notas: notas, to: to});
     });
-    if(!cand.length) return null;
     cand.sort(function(a, b){ return (b.mismoModo - a.mismoModo) || (b.n - a.n); });
-    var c = cand[0], shift = t - c.to;
-    shift += 12 * Math.round((bajo - (c.notas[0] + shift)) / 12);
-    return c.notas.map(function(n){return n + shift}).filter(function(n){return n >= 0 && n <= 127});
+    var vistos = {}, res = [];
+    cand.forEach(function(c){
+      var shift = t - c.to;
+      shift += 12 * Math.round((bajo - (c.notas[0] + shift)) / 12);
+      var v = c.notas.map(function(n){return n + shift}).filter(function(n){return n >= 0 && n <= 127});
+      var k = v.join(','); if(v.length && !vistos[k]){ vistos[k] = 1; res.push(v); }
+    });
+    return res;
+  }
+  function acordeDelLibro(ch, t, tocadas, tuning){
+    var v = todasLasDigitaciones(ch, t, tocadas, tuning); return v.length ? v[0] : null;
+  }
+
+  function pcsDe(ch, t){ return ch._base.map(function(p){return (p + t) % 12}); }
+  function contiene(ch, t, pcs){ var s = new Set(pcsDe(ch, t)); return pcs.every(function(p){return s.has(p)}); }
+
+  /* Tus notas + las que faltan del set, apiladas arriba del bajo (dentro de una octava). */
+  function cerrado(tocadas, setPcs){
+    var r = tocadas.slice(), bajo = Math.min.apply(null, tocadas), tiene = new Set(tocadas.map(function(n){return n % 12}));
+    setPcs.forEach(function(pc){
+      if(tiene.has(pc)) return;
+      var n = bajo + ((pc - bajo) % 12 + 12) % 12; if(n === bajo) n += 12;
+      r.push(n); tiene.add(pc);
+    });
+    return r.filter(function(n){return n >= 0 && n <= 127}).sort(function(a,b){return a-b});
+  }
+
+  /* Digitación del libro que tenga todas las notas del set y las que tocaste; si no hay, cerrado(). */
+  function vozCompleta(ch, t, tocadas, tuning){
+    var set = pcsDe(ch, t), need = new Set(set.concat(tocadas.map(function(n){return n % 12})));
+    var v = todasLasDigitaciones(ch, t, tocadas, tuning).find(function(v){
+      var s = new Set(v.map(function(n){return n % 12})); return Array.from(need).every(function(p){return s.has(p)}); });
+    return v ? {notas: v, libro: true} : {notas: cerrado(tocadas, set), libro: false};
+  }
+
+  /* ---- listas de cada regla (todo sale de los capítulos del libro, en el orden del libro) ---- */
+  // 1. La misma nota cambia de función: sets de 3 notas, la nota como cada grado.
+  function listaFuncion(book, pc){
+    var r = [];
+    book.chapters.forEach(function(ch){
+      if(ch._base.length !== 3) return;
+      ch._base.forEach(function(g, i){ r.push({ch: ch, t: ((pc - g) % 12 + 12) % 12, grado: i}); });
+    });
+    return r;
+  }
+  // 2. Completar: sets de 3 notas que contienen las 2 que tocaste.
+  function listaCompletar(book, pcs){
+    var r = [];
+    book.chapters.forEach(function(ch){
+      if(ch._base.length !== 3) return;
+      var vistos = {};
+      for(var t = 0; t < 12; t++){
+        if(!contiene(ch, t, pcs)) continue;
+        var k = key(pcsDe(ch, t)); if(vistos[k]) continue; vistos[k] = 1;
+        r.push({ch: ch, t: t});
+      }
+    });
+    return r;
+  }
+  // 3. Crecer: el set tocado y después los sets más grandes del libro que lo contienen.
+  function listaCrecer(book, index, pcs){
+    var r = [], h = index[key(pcs)];
+    if(h) r.push({ch: h.ch, t: h.t});
+    var sup = [];
+    book.chapters.forEach(function(ch, orden){
+      if(ch._base.length <= pcs.length) return;
+      var vistos = {};
+      for(var t = 0; t < 12; t++){
+        if(!contiene(ch, t, pcs)) continue;
+        var k = key(pcsDe(ch, t)); if(vistos[k]) continue; vistos[k] = 1;
+        sup.push({ch: ch, t: t, n: ch._base.length, orden: orden});
+      }
+    });
+    sup.sort(function(a, b){ return (a.n - b.n) || (a.orden - b.orden); });
+    return r.concat(sup);
   }
 
   function nombre(n){ return NOMBRES[n % 12] + (Math.floor(n / 12) - 1); }
@@ -191,10 +270,25 @@ var SK_MIDI = (function(){
     this.apretadas = new Map();     // nota -> [canal, vel]
     this.sonando = [];              // [canal, nota]
     this.timer = null;
+    this.reinicio = opts.reinicio || 3000;  // ms sin tocar: los ciclos vuelven al principio
+    this.ciclo = {};                // clave -> {i, gesto}
+    this.gesto = 0;
+    this.ultimo = 0;
   }
+  /* Avanza el ciclo de una clave una vez por gesto (soltar todo y volver a tocar). */
+  Motor.prototype.paso = function(clave, n){
+    var c = this.ciclo[clave];
+    if(!c){ c = this.ciclo[clave] = {i: 0, gesto: this.gesto}; }
+    else if(c.gesto !== this.gesto){ c.i = (c.i + 1) % n; c.gesto = this.gesto; }
+    return c.i % n;
+  };
   Motor.prototype.entrada = function(d){
     var st = d[0] & 0xF0, ch = d[0] & 0x0F;
     if(st === 0x90 && d[2] > 0){
+      var ahora = Date.now();
+      if(ahora - this.ultimo > this.reinicio) this.ciclo = {};
+      this.ultimo = ahora;
+      if(!this.apretadas.size) this.gesto++;
       this.apretadas.set(d[1], [ch, d[2]]);
       var self = this; clearTimeout(this.timer);
       this.timer = setTimeout(function(){ self.timer = null; self.evaluar(); }, this.ventana);
@@ -211,12 +305,42 @@ var SK_MIDI = (function(){
     var canal = this.apretadas.get(tocadas[0])[0], vel = 0;
     this.apretadas.forEach(function(v){ if(v[1] > vel) vel = v[1]; });
     var salida = tocadas, info = {tocadas: tocadas};
-    var L = this.libro();
-    if(tocadas.length >= 3 && L){
-      var h = L.index[key(tocadas.map(function(n){return n % 12}))];
+    var L = this.libro(), modo = this.modo, pcs = Array.from(new Set(tocadas.map(function(n){return n % 12}))).sort(function(a,b){return a-b});
+    var regla = null;   // {lista, clave, voz(item) -> notas}
+    if(L && modo === 'funcion' && pcs.length === 1){
+      regla = {lista: listaFuncion(L.book, pcs[0]), clave: 'f' + pcs[0]};
+    } else if(L && modo === 'completar' && pcs.length === 2){
+      regla = {lista: listaCompletar(L.book, pcs), clave: 'c' + key(pcs)};
+    } else if(L && modo === 'crecer' && pcs.length >= 3){
+      regla = {lista: listaCrecer(L.book, L.index, pcs), clave: 'g' + key(pcs), cerrar: true};
+    } else if(L && modo === 'variar' && pcs.length >= 3){
+      var hv = L.index[key(pcs)];
+      if(hv){
+        var vs = todasLasDigitaciones(hv.ch, hv.t, tocadas, L.tuning);
+        if(vs.length){
+          var iv = this.paso('v' + key(pcs), vs.length);
+          info.set = describir(hv.ch, hv.t, tocadas[0] % 12);
+          info.regla = 'Digitación ' + (iv + 1) + ' de ' + vs.length + ' del libro';
+          salida = vs[iv]; info.acorde = salida;
+        } else { info.set = describir(hv.ch, hv.t, tocadas[0] % 12); info.sinAcorde = true; }
+      } else info.noEsta = true;
+      regla = 'hecho';
+    }
+    if(regla && regla !== 'hecho'){
+      if(regla.lista.length){
+        var i = this.paso(regla.clave, regla.lista.length), it = regla.lista[i];
+        var v = regla.cerrar ? {notas: cerrado(tocadas, pcsDe(it.ch, it.t)), libro: false} : vozCompleta(it.ch, it.t, tocadas, L.tuning);
+        salida = v.notas; info.acorde = salida;
+        info.set = describir(it.ch, it.t, salida[0] % 12);
+        info.regla = 'Paso ' + (i + 1) + ' de ' + regla.lista.length +
+          (it.grado !== undefined ? ' · tu nota es el grado ' + it.ch.formula.split(' - ')[0].trim().split(/\s+/)[it.grado] + ' de ' + NOMBRES[it.t] : '') +
+          (regla.cerrar ? ' · tus notas + las que agrega el set' : (v.libro ? ' · digitación del libro' : ' · el libro no trae digitación completa: notas apiladas'));
+      } else info.noEsta = true;
+    } else if(!regla && tocadas.length >= 3 && L){
+      var h = L.index[key(pcs)];
       if(h){
         info.set = describir(h.ch, h.t, tocadas[0] % 12);
-        if(this.modo === 'acorde'){
+        if(modo !== 'identificar'){
           var voz = acordeDelLibro(h.ch, h.t, tocadas, L.tuning);
           if(voz){ salida = voz; info.acorde = voz; } else info.sinAcorde = true;
         }
@@ -232,7 +356,8 @@ var SK_MIDI = (function(){
   };
 
   return {parseBook:parseBook, basePcs:basePcs, buildIndex:buildIndex, describir:describir,
-          acordeDelLibro:acordeDelLibro, Motor:Motor, nombre:nombre, key:key, NOMBRES:NOMBRES};
+          acordeDelLibro:acordeDelLibro, todasLasDigitaciones:todasLasDigitaciones, listaFuncion:listaFuncion,
+          listaCompletar:listaCompletar, listaCrecer:listaCrecer, cerrado:cerrado, Motor:Motor, nombre:nombre, key:key, NOMBRES:NOMBRES};
 })();
 if(typeof module !== 'undefined') module.exports = SK_MIDI;
 
@@ -336,7 +461,8 @@ if(typeof document !== 'undefined') (function(){
         $('actual').textContent = info.set.titulo;
         var L = info.set.lineas.slice();
         L.unshift('Tocaste: ' + t);
-        if(info.acorde) L.push('→ Acorde del libro: ' + info.acorde.map(SK_MIDI.nombre).join(' '));
+        if(info.regla) L.push(info.regla);
+        if(info.acorde) L.push('→ Suena: ' + info.acorde.map(SK_MIDI.nombre).join(' '));
         if(info.sinAcorde) L.push('→ El libro no trae digitación para este set: pasan tus notas');
         $('detalle').textContent = L.join('\n');
         log(info.set.titulo + (info.acorde ? '  → ' + info.acorde.map(SK_MIDI.nombre).join(' ') : ''));
@@ -346,7 +472,17 @@ if(typeof document !== 'undefined') (function(){
       }
     }
   });
-  $('modo').addEventListener('change', function(){ motor.modo = this.value; });
+  var AYUDA = {
+    acorde: 'Tocás 3 o más notas y suena la digitación del libro para ese set. Con 1 o 2 notas pasan tus notas.',
+    funcion: 'Tocá UNA nota varias veces: cada vez suena otro set de 3 notas del libro donde tu nota cumple otra función (tónica, 3ª, 5ª…).',
+    completar: 'Tocá DOS notas varias veces: cada vez el libro agrega otra nota para formar un set de 3 que las contiene.',
+    crecer: 'Tocá un acorde de 3+ notas varias veces: primero suena tal cual y después va creciendo por los sets más grandes del libro que lo contienen.',
+    variar: 'Tocá un acorde de 3+ notas varias veces: cada vez suena otra digitación del libro para ese set.',
+    identificar: 'Tus notas pasan tal cual; la página solo te dice qué set del libro es.'
+  };
+  function ayuda(){ $('ayudaRegla').textContent = AYUDA[$('modo').value] + (/funcion|completar|crecer|variar/.test($('modo').value) ? ' El ciclo es fijo y vuelve al principio si dejás de tocar 3 segundos.' : ''); }
+  $('modo').addEventListener('change', function(){ motor.modo = this.value; motor.ciclo = {}; ayuda(); });
+  ayuda();
   $('ventana').addEventListener('change', function(){ motor.ventana = Math.max(5, Math.min(200, +this.value || 30)); });
   $('inSel').addEventListener('change', usar);
   $('outSel').addEventListener('change', usar);
