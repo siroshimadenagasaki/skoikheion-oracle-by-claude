@@ -39,6 +39,7 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding
     <li>Abrí <b>Configuración de Audio MIDI</b> (Spotlight: “Audio MIDI”) → menú Ventana → <b>Mostrar estudio MIDI</b> → doble clic en <b>Driver IAC</b> (IAC Driver) → tildá <b>“El dispositivo está conectado”</b>.</li>
     <li>En Live: Preferencias → Link, Tempo y MIDI → en <b>Entrada: Driver IAC (Bus 1)</b> poné <b>Track = On</b>.</li>
     <li>En la pista del instrumento: <b>MIDI From = Driver IAC (Bus 1)</b>. No la dejes en tu teclado ni en “All Ins”: sonaría doble.</li>
+    <li>Armá la pista (botón rojo de grabación) o poné <b>Monitor = In</b>. Sin eso Live no toca lo que entra.</li>
   </ol>
   Abrí esta página en <b>Chrome</b> (Safari no tiene MIDI).
 </div>
@@ -58,6 +59,7 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding
     <div><label><input type="checkbox" id="escuchar" checked> Sonar también en esta página (para probar sin Live)</label></div>
   </div>
   <p id="estado">Cargando el libro…</p>
+  <p id="salidaEstado" class="warn">Salida a Live: sin conectar. Apretá “Conectar MIDI”.</p>
 </div>
 
 <div class="card">
@@ -280,6 +282,15 @@ if(typeof document !== 'undefined') (function(){
     llenar($('outSel'), outs, ls(KO), /IAC/i);
     usar();
   }
+  var enviados = 0;
+  function estadoSalida(){
+    var e = $('salidaEstado');
+    if(!access){ e.textContent = 'Salida a Live: sin conectar. Apretá “Conectar MIDI”.'; e.className = 'warn'; return; }
+    if(!out){ e.textContent = 'Salida a Live: no hay ningún puerto MIDI. Activá el Driver IAC (paso 1) y volvé a abrir esta página.'; e.className = 'warn'; return; }
+    if(!/IAC/i.test(out.name)){ e.textContent = 'Salida a Live: “' + out.name + '” no es el Driver IAC. Elegí el IAC en “Hacia Live”.'; e.className = 'warn'; return; }
+    e.textContent = 'Salida a Live: ' + out.name + ' ✓ · mensajes enviados: ' + enviados + '. Si Live no suena: pista armada (o Monitor = In), MIDI From = este puerto y Track = On en Preferencias.';
+    e.className = 'ok';
+  }
   function usar(){
     if(inp) inp.onmidimessage = null;
     if(out) motor.soltar();
@@ -287,9 +298,8 @@ if(typeof document !== 'undefined') (function(){
     out = access.outputs.get($('outSel').value) || null;
     if(inp){ inp.onmidimessage = function(e){ motor.entrada(e.data); }; ls(KI, inp.name); }
     if(out) ls(KO, out.name);
-    if(!inp) estado('No veo tu teclado MIDI. Conectalo (se detecta solo).', 'warn');
-    else if(!out || !/IAC/i.test(out.name)) estado('Falta la salida hacia Live: activá el Driver IAC (paso 1 de arriba).', 'warn');
-    else estado('Listo: ' + inp.name + ' → libro → ' + out.name + '. Tocá.', 'ok');
+    estadoSalida();
+    estado(inp ? 'Teclado MIDI: ' + inp.name + ' ✓' : 'Teclado MIDI: no conectado (podés tocar con el teclado de la compu).', inp ? 'ok' : '');
   }
 
   /* --- sonido de prueba en la página (no hace falta Live) --- */
@@ -313,7 +323,11 @@ if(typeof document !== 'undefined') (function(){
 
   var motor = new SK_MIDI.Motor({
     libro: function(){ return libro; },
-    enviar: function(d){ if(out) out.send(d); sonar(d); },
+    enviar: function(d){
+      if(out){ try{ out.send(d); enviados++; }catch(e){ log('Error enviando a ' + out.name + ': ' + e.message); } }
+      sonar(d);
+      if((d[0] & 0xF0) === 0x90) estadoSalida();
+    },
     modo: $('modo').value,
     ventana: +$('ventana').value,
     avisar: function(info){
@@ -336,14 +350,18 @@ if(typeof document !== 'undefined') (function(){
   $('ventana').addEventListener('change', function(){ motor.ventana = Math.max(5, Math.min(200, +this.value || 30)); });
   $('inSel').addEventListener('change', usar);
   $('outSel').addEventListener('change', usar);
+  // después de tocar un control, las teclas vuelven a ser notas
+  ['modo','inSel','outSel','escuchar','ventana'].forEach(function(id){ $(id).addEventListener('change', function(){ this.blur(); }); });
 
-  $('conectar').addEventListener('click', function(){
+  function conectar(){
     if(!navigator.requestMIDIAccess){ estado('Este navegador no tiene MIDI. Abrí la página en Chrome.', 'warn'); return; }
     navigator.requestMIDIAccess({sysex:false}).then(function(a){
       access = a; a.onstatechange = puertos; puertos();
       $('conectar').textContent = 'MIDI conectado';
-    }, function(e){ estado('Chrome no dio permiso de MIDI (' + (e && e.message || e) + ').', 'warn'); });
-  });
+    }, function(e){ var x = $('salidaEstado'); x.textContent = 'Salida a Live: Chrome no dio permiso de MIDI (' + (e && e.message || e) + '). Apretá “Conectar MIDI” y elegí Permitir.'; x.className = 'warn'; });
+  }
+  $('conectar').addEventListener('click', function(){ this.blur(); conectar(); });
+  conectar();   // Chrome pide permiso la primera vez
   window.addEventListener('beforeunload', function(){ motor.soltar(); });
 
   /* --- teclado de la computadora (mismo mapa que Live) --- */
@@ -351,7 +369,7 @@ if(typeof document !== 'undefined') (function(){
   var octava = 4, tecla = {};
   function mostrarOct(){ $('oct').textContent = 'C' + octava; }
   document.addEventListener('keydown', function(e){
-    if(e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if(e.metaKey || e.ctrlKey || e.altKey || (e.target.type === 'number')) return;
     var k = e.key.toLowerCase();
     if(k === 'z' || k === 'x'){ octava = Math.max(0, Math.min(8, octava + (k === 'x' ? 1 : -1))); mostrarOct(); e.preventDefault(); return; }
     if(!(k in MAPA) || e.repeat || tecla[k] !== undefined) return;
