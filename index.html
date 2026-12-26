@@ -23132,7 +23132,8 @@ function runAnalysis() {
     }
     function diag(track){
       var T = TRACK[track], key = T && mixPresets[T.preset], idx = key != null ? sm2PresetIdxFor(key) : -1, r = idx >= 0 ? sm2ResolveFontAndProgram(key) : null;
-      return { key: key, presetIdx: idx, font: !!(r && r.font), tag: r && r.tag };
+      var g = null; try{ if(audioCtx){ var gs = ensureInstrumentGains(audioCtx); g = gs[T.gain] ? gs[T.gain].gain.value : null; } }catch(_e){}
+      return { key: key, presetIdx: idx, font: !!(r && r.font), tag: r && r.tag, volumen: g, audio: audioCtx ? audioCtx.state : 'sin crear' };
     }
     return { noteOn: noteOn, noteOff: noteOff, soundfontOk: soundfontOk, latencia: latencia, diag: diag };
   })();
@@ -32927,7 +32928,10 @@ try{
     </div>
     <div id="kbrNow" style="margin-top:10px;text-align:center;font-size:16px;">&mdash;</div>
     <div id="kbrStatus" style="margin-top:6px;text-align:center;opacity:.85;"></div>
+    <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
+    <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 4 · sonido en la página + diagnóstico</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33083,6 +33087,23 @@ try{
       sonando.set(k, LP.noteOn(PISTA[d[0] & 15] || 'chord', d[1], d[2])); mostrarLatencia();
     } else if(st === 0x80 || st === 0x90){ if(sonando.has(k)){ LP.noteOff(sonando.get(k)); sonando.delete(k); } }
   }
+  function diagnostico(){
+    var LP = window.__LIVEPLAY, L = [];
+    if(destino === 'page'){
+      if(!LP){ $('kbrDiag').textContent = '⚠ Falta el motor de sonido de la página.'; return; }
+      var ctx = typeof audioCtx !== 'undefined' ? audioCtx : null;
+      L.push('Audio: ' + (!ctx ? 'sin crear' : ctx.state === 'running' ? 'activo ✓' : ctx.state + ' ⚠ (hacé clic en este recuadro)'));
+      L.push('SoundFonts: ' + (LP.soundfontOk() ? 'listos ✓' : 'no listos (suena el sintetizador de respaldo)'));
+      ['bass', 'melody', 'chord'].forEach(function(t, i){
+        var d = LP.diag(t), nom = ['Bajo', 'Melodía', 'Armonía'][i];
+        if(d.volumen !== null && d.volumen < 0.0001) L.push('⚠ ' + nom + ' en 0% en el Mixer');
+      });
+      if(window.__midiOnly) L.push('⚠ MIDI INSTRUMENT prendido: apagalo para que suene la página');
+    }
+    $('kbrDiag').textContent = L.join(' · ');
+  }
+  $('kbrBody').addEventListener('click', function(){ try{ if(typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state !== 'running') c.resume().then(diagnostico); } }catch(_e){} });
+  setInterval(function(){ if(on) diagnostico(); }, 1000);
   function mostrarLatencia(){
     var LP = window.__LIVEPLAY, L = LP && LP.latencia();
     $('kbrLat').textContent = destino !== 'page' ? '' : !L ? '' :
@@ -33131,6 +33152,7 @@ try{
     inp = access.inputs.get($('kbrIn').value) || null; out = access.outputs.get($('kbrOut').value) || null;
     if(inp){ ls('kbrIn', inp.name); inp.onmidimessage = function(e){
       var d = e.data, st = d[0] & 0xF0;
+      if(st === 0x90 || st === 0x80) $('kbrLast').textContent = 'Llega del teclado: ' + (st === 0x90 && d[2] > 0 ? 'nota ' + nom(d[1]) + ' fuerza ' + d[2] : 'suelta ' + nom(d[1])) + ' (canal ' + ((d[0] & 15) + 1) + ') ✓';
       if(st === 0x90 && d[2] > 0){
         if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
         R.nota(true, d[1], d[2]);
