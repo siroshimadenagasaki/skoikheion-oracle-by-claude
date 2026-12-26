@@ -32962,6 +32962,13 @@ try{
         <span style="opacity:.7;">Apagado: suena solo lo que tocás.</span>
       </div>
     </fieldset>
+    <fieldset id="kbrSecCap" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: junta las notas distintas que tocás (bajo y melodía, sin contar octavas ni repeticiones). Con 3, 4 o 5 ese es el set: la página genera solo con ese set y sus subsets (elegidos como en CreaturA). Si entra una sexta, sale la que hace más tiempo que no tocás (nunca una que tengas apretada)."><input type="checkbox" id="kbrCap"> Capturar mi set</label></legend>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
+        <span id="kbrCapSet" style="font-size:20px;font-weight:600;letter-spacing:.04em;">&mdash;</span>
+        <button type="button" id="kbrCapVaciar" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">Vaciar</button>
+        <span id="kbrCapInfo" style="opacity:.8;"></span>
+      </div>
+    </fieldset>
     <fieldset id="kbrSecTempo" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: suena una batería de Creatura en loop al tempo elegido, por donde diga &quot;Suena en&quot; (en Live, canal 10). El relleno sigue tus notas, no espera al compás."><input type="checkbox" id="kbrTempo"> Tempo y batería</label></legend>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
         <label>BPM <input type="number" id="kbrBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
@@ -32981,7 +32988,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 11 · secciones separadas (Relleno / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 12 · secciones (Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33127,6 +33134,7 @@ try{
     var c = this.cur;
     // se cambia de acorde solo si cambió el bajo o la melodía salió del set que suena
     // (un bajo generado por "Seguir mi idea" que cae dentro del set tampoco cambia el acorde)
+    if(this.forzar){ this.forzar = false; c = null; }   // el set capturado cambió: se vuelve a elegir
     var bajoOk = c && (c.bajo === bajo || (this.genNotas.has(bajo) && c.pcs.indexOf(bajo % 12) >= 0));
     if(bajoOk && melPcs.every(function(p){return c.pcs.indexOf(p) >= 0})) return;
     var e = this.elegir(bajo % 12, melPcs);
@@ -33201,7 +33209,7 @@ try{
       (LP.soundfontOk() ? '' : '⚠ SoundFonts no listos (o MIDI INSTRUMENT prendido): suenan los sintetizadores de respaldo de Composer.');
   }
   var R = new Relleno({
-    elegir: function(bajoPc, melPcs){ return elegirCreaturA(DEP, bajoPc, melPcs, maxNotas()); },
+    elegir: function(bajoPc, melPcs){ return capActivo() ? elegirDeCaptura(bajoPc, melPcs) : elegirCreaturA(DEP, bajoPc, melPcs, maxNotas()); },
     enviar: function(d){
       if(destino === 'page') return enPagina(d);
       if(out){ try{ out.send(d); }catch(e){} }
@@ -33277,6 +33285,61 @@ try{
   $('kbrOtraBat').addEventListener('click', function(){ this.blur(); if(!$('kbrTempo').checked){ $('kbrTempo').checked = true; } batArrancar(true); });
   $('kbrDest').addEventListener('change', function(){ if($('kbrTempo').checked) batArrancar(false); });
 
+  /* ---------- Capturar mi set ----------
+     Junta las clases de altura que tocás (bajo y melodía; solo tus notas, no las generadas). Máx. 5: al entrar una nueva,
+     sale la que hace más tiempo que no tocás y no tenés apretada. Con 3 o más es el set activo: el relleno y Seguir mi idea
+     usan solo ese set o un subset suyo (de 3 notas para arriba, sets del índice del libro pesados por jerarquía como CreaturA,
+     que contengan lo que estás tocando). Con menos de 3 sigue la regla de CreaturA de siempre. Apagar la casilla vacía todo. */
+  var CAP = { pcs: [], vez: {}, aprieto: {} };
+  function capActivo(){ return $('kbrCap').checked && CAP.pcs.length >= 3; }
+  function capMostrar(){
+    var on = $('kbrCap').checked;
+    $('kbrCapSet').textContent = !on ? '—' : CAP.pcs.length ? CAP.pcs.slice().sort(function(a, b){ return a - b; }).map(function(p){ return NOMBRES[p]; }).join(' ') : '(vacío)';
+    $('kbrCapInfo').textContent = !on ? '' : CAP.pcs.length >= 3 ? 'Set activo (' + CAP.pcs.length + ' notas) · la página usa este set y sus subsets' : 'Faltan ' + (3 - CAP.pcs.length) + ' nota(s) distintas para tener set';
+  }
+  function capUsuario(on, n){
+    if(!$('kbrCap').checked) return;
+    var pc = n % 12;
+    if(!on){ CAP.aprieto[pc] = Math.max(0, (CAP.aprieto[pc] || 1) - 1); return; }
+    CAP.aprieto[pc] = (CAP.aprieto[pc] || 0) + 1; CAP.vez[pc] = performance.now();
+    if(CAP.pcs.indexOf(pc) >= 0) return;   // repetir una nota no cambia el set
+    CAP.pcs.push(pc);
+    if(CAP.pcs.length > 5){
+      var libres = CAP.pcs.filter(function(p){ return p !== pc && !CAP.aprieto[p]; });
+      var lista = libres.length ? libres : CAP.pcs.filter(function(p){ return p !== pc; });
+      var viejo = lista.reduce(function(a, b){ return CAP.vez[a] <= CAP.vez[b] ? a : b; });
+      CAP.pcs.splice(CAP.pcs.indexOf(viejo), 1);
+    }
+    if(CAP.pcs.length >= 3) R.forzar = true;
+    capMostrar();
+  }
+  function elegirDeCaptura(bajoPc, melPcs){
+    var cap = CAP.pcs.slice(), enCap = new Set(cap);
+    var need = [bajoPc].concat(melPcs).filter(function(p){ return enCap.has(p); });
+    var cand = [];
+    for(var card = 3; card <= cap.length; card++){
+      setsByHierarchy(card).forEach(function(e){
+        var vistos = {};
+        for(var t = 0; t < 12; t++){
+          var pcs = setHierarchyPcs(e.code, t); if(!pcs) return;
+          var k = pcs.join(','); if(vistos[k]) continue; vistos[k] = 1;
+          if(pcs.every(function(p){ return enCap.has(p); }) && need.every(function(p){ return pcs.indexOf(p) >= 0; })) cand.push({ e: e, pcs: pcs, w: setHierarchyWeight(e) });
+        }
+      });
+    }
+    var full = cand.filter(function(c){ return c.pcs.length === cap.length; }).length;
+    if(!full){   // el set entero va siempre, aunque no esté en el índice del libro
+      var wmax = cand.reduce(function(a, c){ return Math.max(a, c.w); }, 1);
+      cand.push({ e: { code: 'tu set', name: '(capturado)', rank: '-', total: '-' }, pcs: cap.slice().sort(function(a, b){ return a - b; }), w: wmax });
+    }
+    var r = Math.random() * cand.reduce(function(a, c){ return a + c.w; }, 0);
+    for(var i = 0; i < cand.length; i++){ r -= cand[i].w; if(r < 0) return cand[i]; }
+    return cand[cand.length - 1];
+  }
+  function capVaciar(){ CAP.pcs = []; CAP.vez = {}; R.forzar = true; capMostrar(); R.armonizar(); }
+  $('kbrCap').addEventListener('change', function(){ this.blur(); CAP.pcs = []; CAP.vez = {}; CAP.aprieto = {}; R.forzar = true; capMostrar(); R.armonizar(); });
+  $('kbrCapVaciar').addEventListener('click', function(){ this.blur(); capVaciar(); });
+
   /* ---------- Seguir mi idea (memoria corta, nunca graba tomas) ----------
      Por voz (bajo / melodía) se recuerdan las últimas notas que tocaste (≤ 10 s). Al soltar todas las teclas de esa voz,
      la página toma la frase del último compás (notas + ritmo) y la sigue: la repite variada (corrida 1-2 grados del set,
@@ -33316,7 +33379,7 @@ try{
     }
   }
   function escala(k){
-    var pcs = R.cur ? R.cur.pcs : null, lo = k === 'bajo' ? 28 : R.corte, hi = k === 'bajo' ? R.corte - 1 : 96, out = [];
+    var pcs = R.cur ? R.cur.pcs : capActivo() ? CAP.pcs.slice() : null, lo = k === 'bajo' ? 28 : R.corte, hi = k === 'bajo' ? R.corte - 1 : 96, out = [];
     if(!pcs){ pcs = []; IDEA.mem[k].forEach(function(x){ if(pcs.indexOf(x.n % 12) < 0) pcs.push(x.n % 12); }); }
     for(var m = lo; m <= hi; m++) if(pcs.indexOf(m % 12) >= 0) out.push(m);
     return out;
@@ -33431,8 +33494,8 @@ try{
         if(destino === 'page'){ var cx = typeof audioCtx !== 'undefined' ? audioCtx : null;
           if(cx && cx.state !== 'running') say('⚠ Chrome tiene el audio en pausa: hacé un clic en cualquier parte de la página y volvé a tocar.'); }
         if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
-        ideaUsuario(true, d[1], d[2]); R.nota(true, d[1], d[2]);
-      } else if(st === 0x80 || st === 0x90){ ideaUsuario(false, d[1]); R.nota(false, d[1]); }   // primero la idea: así el acorde se sostiene si la página sigue
+        capUsuario(true, d[1]); ideaUsuario(true, d[1], d[2]); R.nota(true, d[1], d[2]);
+      } else if(st === 0x80 || st === 0x90){ capUsuario(false, d[1]); ideaUsuario(false, d[1]); R.nota(false, d[1]); }   // primero la idea: así el acorde se sostiene si la página sigue
       else if(destino === 'live' && (st === 0xB0 || st === 0xE0)){ (R.unCanal ? [0] : [0, 1, 2]).forEach(function(c){ if(out) out.send([st | c, d[1], d[2]]); }); }  // pedal y pitch bend (solo Live): a los 3 canales
   }
   window.__kbrEntrada = entrada;   // para probar sin teclado: __kbrEntrada({data:[0x90, 48, 90]})
