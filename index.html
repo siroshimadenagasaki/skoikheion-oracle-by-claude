@@ -33422,9 +33422,11 @@ try{
     var margen = acordeMs(), ataques = [];
     mem.filter(function(x){ return x.t >= ult.t - bar; }).forEach(function(x){
       var a = ataques[ataques.length - 1], fin = x.t + (x.d || 0);
-      var junto = a && (x.t - a.t) <= margen && x.t < a.fin;   // entra a tiempo y todavía suena alguna del grupo
-      if(junto){ a.notas.push(x.n); a.v = Math.max(a.v, x.v); a.fin = Math.max(a.fin, fin); }
-      else ataques.push({ t: x.t, notas: [x.n], v: x.v, fin: fin });
+      // entra dentro del margen respecto de la nota anterior del grupo (en cadena: un arpegiado rápido de acorde
+      // también se junta) y todavía suena alguna del grupo
+      var junto = a && (x.t - a.tUlt) <= margen && x.t < a.fin;
+      if(junto){ a.notas.push(x.n); a.v = Math.max(a.v, x.v); a.fin = Math.max(a.fin, fin); a.tUlt = x.t; }
+      else ataques.push({ t: x.t, tUlt: x.t, notas: [x.n], v: x.v, fin: fin });
     });
     ataques = ataques.slice(-8);
     var t0 = ataques[0].t, ultA = ataques[ataques.length - 1], iois = [];
