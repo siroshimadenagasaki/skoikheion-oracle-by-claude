@@ -32982,6 +32982,7 @@ try{
     <fieldset id="kbrSecIdea" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: cuando soltás el bajo o la melodía, la página sigue lo que tocaste recién (mismas notas y ritmo, con variaciones, dentro del set que suena) por lo menos un compás. Si volvés a tocar esa voz, manda lo tuyo y la página se calla al instante. Mientras sigue tu idea, el relleno del medio también ataca con ese ritmo."><input type="checkbox" id="kbrIdea"> Seguir mi idea</label></legend>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
         <label>con <select id="kbrIdeaVoz"><option value="ambos" selected>Los dos</option><option value="bajo">Bajo</option><option value="mel">Melodía</option></select></label>
+        <label title="Notas que entran con menos de esta diferencia (y se superponen) cuentan como un acorde, no como melodía. Más alto = junta acordes tocados más desparejos; muy alto puede juntar una melodía muy rápida.">Acorde si entran dentro de <input type="number" id="kbrAcMs" min="10" max="150" step="5" value="50" style="width:52px;"> ms</label>
         <label title="Tildado: la página sigue variando tu idea sin límite de compases, hasta que vuelvas a tocar esa voz (y al soltar sigue con la idea nueva), destildes, o aprietes Parar todo."><input type="checkbox" id="kbrInf"> Infinito</label>
         <span id="kbrIdeaInfo" style="opacity:.8;"></span>
       </div>
@@ -32991,7 +32992,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 13 · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 14 · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33374,6 +33375,7 @@ try{
      un compás y sigue a veces hasta 4. Si tocás esa voz, se corta al instante. Compás: el del Tempo; sin Tempo, 2 s. */
   var IDEA = { mem: { bajo: [], mel: [] }, held: { bajo: new Map(), mel: new Map() }, gen: { bajo: null, mel: null } };
   function ideaModo(k){ if(!$('kbrIdea').checked) return false; if(R.juntar) return k === 'mel'; var v = $('kbrIdeaVoz').value; return v === 'ambos' || v === k; }
+  function acordeMs(){ var v = parseInt($('kbrAcMs').value, 10); return (v >= 10 && v <= 150) ? v : 50; }
   function beatMs(){ return $('kbrTempo').checked ? 60000 / bpm() : 500; }
   function vozDe(n){ return R.juntar || n >= R.corte ? 'mel' : 'bajo'; }   // juntas: una sola voz
   function ideaActiva(){ return !!(IDEA.gen.bajo || IDEA.gen.mel); }
@@ -33415,17 +33417,26 @@ try{
   function ideaProgramar(k){
     var mem = IDEA.mem[k]; if(!mem.length) return;
     var beat = beatMs(), bar = beat * 4, ult = mem[mem.length - 1];
-    var frase = mem.filter(function(x){ return x.t >= ult.t - bar; }).slice(-8);
-    var t0 = frase[0].t, iois = [];
-    for(var i = 1; i < frase.length; i++) iois.push(frase[i].t - frase[i - 1].t);
+    // Acordes: notas que entran casi juntas (dentro del margen) y se superponen son UN ataque. Se imitan juntas, se
+    // varían como bloque y se sueltan juntas (no salen "melodías de milisegundos" ni notitas por soltadas desparejas).
+    var margen = acordeMs(), ataques = [];
+    mem.filter(function(x){ return x.t >= ult.t - bar; }).forEach(function(x){
+      var a = ataques[ataques.length - 1], fin = x.t + (x.d || 0);
+      var junto = a && (x.t - a.t) <= margen && x.t < a.fin;   // entra a tiempo y todavía suena alguna del grupo
+      if(junto){ a.notas.push(x.n); a.v = Math.max(a.v, x.v); a.fin = Math.max(a.fin, fin); }
+      else ataques.push({ t: x.t, notas: [x.n], v: x.v, fin: fin });
+    });
+    ataques = ataques.slice(-8);
+    var t0 = ataques[0].t, ultA = ataques[ataques.length - 1], iois = [];
+    for(var i = 1; i < ataques.length; i++) iois.push(ataques[i].t - ataques[i - 1].t);
     iois.sort(function(a, b){ return a - b; });
     var gap = iois.length ? Math.max(80, iois[Math.floor(iois.length / 2)]) : beat;
-    var ciclo = (ult.t - t0) + gap;
+    var ciclo = (ultA.t - t0) + gap;
     var tempo = $('kbrTempo').checked && bat.timer;
-    var q = function(x){ return tempo ? Math.round(x / (beat / 2)) * (beat / 2) : x; };   // con Tempo: a corcheas
-    var notas = frase.map(function(x){ return { r: q(x.t - t0), d: Math.max(60, Math.min(x.d || gap * 0.9, gap * 2)), n: x.n, v: x.v }; });
+    var q = function(x){ return tempo ? Math.round(x / (beat / 2)) * (beat / 2) : x; };   // con Tempo: a corcheas (el bloque entero)
+    var notas = ataques.map(function(a){ return { r: q(a.t - t0), d: Math.max(60, Math.min((a.fin - a.t) || gap * 0.9, gap * 2)), notas: a.notas.slice().sort(function(x, y){ return x - y; }), v: a.v }; });
     if(tempo) ciclo = Math.max(beat, Math.ceil(ciclo / beat - 0.25) * beat);
-    var ini = ult.t + gap;
+    var ini = ultA.t + gap;
     if(tempo){ var paso = beat / 2; ini = bat.t0 + Math.ceil((ini - bat.t0) / paso - 0.25) * paso; }   // al pulso de la batería
     var g = { timers: [], sonando: new Set() }; IDEA.gen[k] = g;
     var total = 0, rep = 0, t = ini;
@@ -33439,22 +33450,24 @@ try{
       if(t < ahora - ciclo){ t = ahora; }   // la pestaña estuvo trabada: no amontonar
       var corr = rep === 0 && Math.random() < 0.4 ? 0 : [-2, -1, 1, 2][Math.floor(Math.random() * 4)];
       notas.forEach(function(x, j){
-        if(j > 0 && Math.random() < 0.15) return;   // a veces saltea una nota
-        var paso = corr + (Math.random() < 0.2 ? (Math.random() < 0.5 ? -1 : 1) : 0);
-        var on = t + x.r - ahora, off = on + x.d, m = null;
+        if(j > 0 && Math.random() < 0.15) return;   // a veces saltea un ataque (nota o acorde entero)
+        var paso = corr + (Math.random() < 0.2 ? (Math.random() < 0.5 ? -1 : 1) : 0);   // mismo corrimiento para todo el bloque
+        var on = t + x.r - ahora, off = on + x.d, ms = [];
         g.timers.push(setTimeout(function(){
           if(IDEA.gen[k] !== g) return;
           var sc = escala(k); if(!sc.length) return;
-          m = sc[Math.max(0, Math.min(sc.length - 1, cerca(sc, x.n) + paso))];
-          if(g.sonando.has(m)){ R.genNotas.delete(m); R.nota(false, m); g.sonando.delete(m); }
-          g.sonando.add(m); R.genNotas.add(m);
           var vel = Math.max(20, Math.min(120, Math.round(x.v * (0.8 + Math.random() * 0.3))));
-          R.nota(true, m, vel);
+          x.notas.forEach(function(n){
+            var m = sc[Math.max(0, Math.min(sc.length - 1, cerca(sc, n) + paso))];
+            if(ms.indexOf(m) >= 0) return;   // dos notas del acorde cayeron en la misma: va una sola
+            if(g.sonando.has(m)){ R.genNotas.delete(m); R.nota(false, m); g.sonando.delete(m); }
+            ms.push(m); g.sonando.add(m); R.genNotas.add(m); R.nota(true, m, vel);
+          });
           if(R.rellenoOn && R.medio.length && Math.random() < 0.5) R.reatacar(Math.round(vel * 0.6));   // el medio con ritmo propio
         }, Math.max(0, on)));
         g.timers.push(setTimeout(function(){
-          if(IDEA.gen[k] !== g || m === null || !g.sonando.has(m)) return;
-          g.sonando.delete(m); R.genNotas.delete(m); R.nota(false, m);
+          if(IDEA.gen[k] !== g) return;
+          ms.forEach(function(m){ if(g.sonando.has(m)){ g.sonando.delete(m); R.genNotas.delete(m); R.nota(false, m); } });
         }, Math.max(0, off)));
       });
       t += ciclo; total += ciclo; rep++;
