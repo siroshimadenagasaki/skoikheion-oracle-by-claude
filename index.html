@@ -32972,6 +32972,14 @@ try{
         <span id="kbrCapInfo" style="opacity:.8;"></span>
       </div>
     </fieldset>
+    <fieldset id="kbrSecRumbo" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Modo test: la página toca sin parar un solo instrumento (el de Melodía) a tempo fijo, entre tus notas. Cada nota que tocás se compara con las anteriores y cambia el rumbo (set, registro, densidad, intensidad); la música gira de a poco hacia ese rumbo en el tiempo de giro."><input type="checkbox" id="kbrRumbo"> Rumbo (test): la página toca entre tus notas</label></legend>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
+        <label>BPM <input type="number" id="kbrRumboBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
+        <label>Giro <input type="range" id="kbrGiro" min="0.2" max="10" step="0.1" value="3" style="width:110px;vertical-align:middle;"> <span id="kbrGiroVal">3.0 s</span></label>
+      </div>
+      <div id="kbrRumboInfo" style="text-align:center;margin-top:6px;font-size:15px;">&mdash;</div>
+      <div id="kbrRumboAviso" style="text-align:center;opacity:.75;"></div>
+    </fieldset>
     <fieldset id="kbrSecTempo" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: suena una batería de Creatura en loop al tempo elegido, por donde diga &quot;Suena en&quot; (en Live, canal 10). El relleno sigue tus notas, no espera al compás."><input type="checkbox" id="kbrTempo"> Tempo y batería</label></legend>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
         <label>BPM <input type="number" id="kbrBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
@@ -32993,7 +33001,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 15 · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 16 · Rumbo (test) · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33314,6 +33322,97 @@ try{
   $('kbrOtraBat').addEventListener('click', function(){ this.blur(); if(!$('kbrTempo').checked){ $('kbrTempo').checked = true; } batArrancar(true); });
   $('kbrDest').addEventListener('change', function(){ if($('kbrTempo').checked) batArrancar(false); });
 
+  /* ---------- Rumbo (modo test) ----------
+     La página toca sin parar UN instrumento (pista Melodía; Live: canal 3) en corcheas a tempo fijo, solo mientras no
+     tenés teclas apretadas ("entre tus notas"). Lleva un rumbo: set, centro de registro, dirección, ancho, densidad e
+     intensidad. Cada nota tuya calcula un rumbo nuevo comparándola con la anterior:
+       · set: si la nota está en el set, lo refuerza (+densidad); si no, CreaturA elige un set del índice que la contenga
+         (y a la anterior si puede);
+       · registro: el centro va hacia tu nota, la dirección sigue tu intervalo, un salto grande abre el ancho;
+       · densidad: notas seguidas = más notas; silencio largo = baja sola;
+       · intensidad: tu velocity.
+     Giro gradual: los valores van del rumbo viejo al nuevo en "Giro" segundos; el set nuevo se usa con probabilidad
+     creciente en ese tiempo. Nada queda sonando al apagar o con Parar todo. */
+  var RB = { timer: null, t0: 0, paso: 0, viejo: null, nuevo: null, desde: 0, sonando: new Map(), ultN: null, ultT: 0, ultGen: null, apretadas: 0, pausaHasta: 0 };
+  function rbBpm(){ var v = parseInt($('kbrRumboBpm').value, 10); return (v >= 40 && v <= 240) ? v : 100; }
+  function rbGiro(){ return Math.max(0.2, +$('kbrGiro').value || 3) * 1000; }
+  function rbEstadoInicial(){ return { pcs: [0, 4, 7], code: '—', centro: 67, dir: 1, ancho: 7, dens: 0.4, vel: 80 }; }
+  function rbMezcla(){   // rumbo actual = viejo → nuevo según el tiempo de giro
+    var a = RB.viejo, b = RB.nuevo; if(!b) return { e: a, p: 1 };
+    var p = Math.min(1, (performance.now() - RB.desde) / rbGiro()), L = function(x, y){ return x + (y - x) * p; };
+    return { p: p, e: { pcs: b.pcs, viejoPcs: a.pcs, code: b.code, centro: L(a.centro, b.centro), dir: L(a.dir, b.dir), ancho: L(a.ancho, b.ancho), dens: L(a.dens, b.dens), vel: L(a.vel, b.vel) } };
+  }
+  function rbFijar(){ var m = rbMezcla(); RB.viejo = { pcs: m.p >= 1 ? m.e.pcs : (Math.random() < m.p ? m.e.pcs : (m.e.viejoPcs || m.e.pcs)), code: m.e.code, centro: m.e.centro, dir: m.e.dir, ancho: m.e.ancho, dens: m.e.dens, vel: m.e.vel }; }
+  function rumboUsuario(on, n, v){
+    if(!$('kbrRumbo').checked) return;
+    if(!on){ RB.apretadas = Math.max(0, RB.apretadas - 1); if(!RB.apretadas) RB.pausaHasta = performance.now() + 60000 / rbBpm() / 2; return; }
+    RB.apretadas++; rbCallar();
+    var now = performance.now(), pc = n % 12;
+    rbFijar();   // el giro en curso queda donde iba; desde ahí sale el nuevo
+    var b = JSON.parse(JSON.stringify(RB.viejo)), prev = RB.ultN, dt = prev === null ? 2000 : now - RB.ultT;
+    if(b.pcs.indexOf(pc) >= 0){ b.dens = Math.min(0.9, b.dens + 0.1); }   // refuerza
+    else {
+      var need = prev !== null && prev % 12 !== pc ? [prev % 12] : [], e = null;
+      try{ e = elegirCreaturA(DEP, pc, need, maxNotas()) || elegirCreaturA(DEP, pc, [], maxNotas()); }catch(_e){}
+      if(e){ b.pcs = e.pcs.slice(); b.code = e.e.code + ' ' + e.e.name; } else { b.pcs = [pc]; b.code = NOMBRES[pc]; }
+    }
+    if(prev !== null){
+      var iv = n - prev;
+      if(iv) b.dir = iv > 0 ? 1 : -1;
+      b.ancho = Math.max(4, Math.min(19, Math.abs(iv) >= 7 ? Math.abs(iv) + 3 : b.ancho * 0.8 + 1));
+    }
+    b.centro = n + b.dir * 3;
+    b.dens = Math.max(0.15, Math.min(0.9, b.dens * 0.5 + (1 - Math.min(dt, 3000) / 3000) * 0.5 + 0.1));
+    b.vel = Math.max(30, Math.min(120, v));
+    RB.nuevo = b; RB.desde = now; RB.ultN = n; RB.ultT = now; RB.ultGen = null;
+  }
+  function rbCallar(){ RB.sonando.forEach(function(t, m){ clearTimeout(t); R.enviar([0x80 | R.ch(2), m, 0]); }); RB.sonando.clear(); }
+  function rbGolpe(tms){
+    var m = rbMezcla(), e = m.e, now = performance.now();
+    if(now - RB.ultT > 4000 && RB.nuevo){ RB.nuevo.dens = Math.max(0.15, RB.nuevo.dens * 0.97); }   // silencio largo: baja sola
+    if(RB.apretadas || now < RB.pausaHasta) return;   // entre tus notas: mientras tocás, calla
+    if(Math.random() > e.dens) return;
+    var pcs = m.p >= 1 || Math.random() < m.p ? e.pcs : (e.viejoPcs || e.pcs);
+    var lo = Math.round(e.centro - e.ancho), hi = Math.round(e.centro + e.ancho), sc = [];
+    for(var k = Math.max(28, lo); k <= Math.min(100, hi); k++) if(pcs.indexOf(k % 12) >= 0) sc.push(k);
+    if(!sc.length) return;
+    var ref = RB.ultGen !== null ? RB.ultGen : Math.round(e.centro), sube = Math.random() < (0.5 + 0.35 * e.dir);
+    var cand = sc.filter(function(k){ return sube ? k > ref : k < ref; });
+    var nota = cand.length ? (sube ? cand[Math.min(cand.length - 1, Math.random() < 0.75 ? 0 : 1)] : cand[Math.max(0, cand.length - 1 - (Math.random() < 0.75 ? 0 : 1))]) : sc[Math.floor(Math.random() * sc.length)];
+    RB.ultGen = nota;
+    var paso = 60000 / rbBpm() / 2, dur = paso * (Math.random() < 0.3 ? 2 : 0.9), vel = Math.max(20, Math.min(127, Math.round(e.vel * (0.8 + Math.random() * 0.3))));
+    var espera = Math.max(0, tms - now);
+    setTimeout(function(){
+      if(!$('kbrRumbo').checked || RB.apretadas) return;
+      if(RB.sonando.has(nota)){ clearTimeout(RB.sonando.get(nota)); R.enviar([0x80 | R.ch(2), nota, 0]); }
+      R.enviar([0x90 | R.ch(2), nota, vel]);
+      RB.sonando.set(nota, setTimeout(function(){ RB.sonando.delete(nota); R.enviar([0x80 | R.ch(2), nota, 0]); }, dur));
+    }, espera);
+  }
+  function rbTick(){
+    var paso = 60000 / rbBpm() / 2, hasta = performance.now() + 100;
+    while(RB.t0 + RB.paso * paso <= hasta){ var t = RB.t0 + RB.paso * paso; if(t > performance.now() - 30) rbGolpe(t); RB.paso++; }
+    rbMostrar();
+  }
+  function rbMostrar(){
+    var m = rbMezcla(), e = m.e;
+    $('kbrRumboInfo').textContent = 'Rumbo: ' + e.code + ' · ' + e.pcs.map(function(p){ return NOMBRES[p]; }).join(' ') + ' · registro ' + nom(Math.round(e.centro)) + (e.dir > 0.2 ? ' ↑' : e.dir < -0.2 ? ' ↓' : ' ↔') + ' · densidad ' + Math.round(e.dens * 100) + '% · giro ' + Math.round(m.p * 100) + '%';
+    var otros = [];
+    if(R.rellenoOn) otros.push('Relleno'); if($('kbrIdea').checked) otros.push('Seguir mi idea'); if($('kbrTempo').checked) otros.push('Tempo y batería');
+    $('kbrRumboAviso').textContent = otros.length ? 'Para probar con un solo instrumento, apagá: ' + otros.join(', ') + '.' : 'Suena un solo instrumento: el de Melodía' + (destino === 'live' ? ' (Live: canal 3).' : ' del Mixer.');
+  }
+  function rbArrancar(){
+    clearInterval(RB.timer); RB.timer = null; rbCallar(); RB.apretadas = 0;
+    if(!$('kbrRumbo').checked){ $('kbrRumboInfo').textContent = '—'; $('kbrRumboAviso').textContent = ''; return; }
+    try{ if(typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state !== 'running') c.resume(); } }catch(_e){}
+    RB.viejo = rbEstadoInicial(); RB.nuevo = null; RB.ultN = null; RB.ultGen = null;
+    RB.t0 = performance.now() + 80; RB.paso = 0;
+    RB.timer = setInterval(rbTick, 25); rbTick();
+  }
+  $('kbrRumbo').addEventListener('change', function(){ this.blur(); rbArrancar(); });
+  $('kbrRumboBpm').addEventListener('change', function(){ if($('kbrRumbo').checked){ RB.t0 = performance.now() + 50; RB.paso = 0; } });
+  $('kbrGiro').addEventListener('input', function(){ $('kbrGiroVal').textContent = (+this.value).toFixed(1) + ' s'; });
+
   /* ---------- Capturar mi set ----------
      Junta las clases de altura que tocás (bajo y melodía; solo tus notas, no las generadas). Máx. 5: al entrar una nueva,
      sale la que hace más tiempo que no tocás y no tenés apretada. Con 3 o más es el set activo: el relleno y Seguir mi idea
@@ -33518,6 +33617,7 @@ try{
   /* ---------- Parar todo (botón o Esc): corta idea, batería y todas las notas, sin cambiar el resto de las casillas ---------- */
   function pararTodo(){
     ideaPararTodo();
+    if($('kbrRumbo').checked){ $('kbrRumbo').checked = false; rbArrancar(); }
     if($('kbrTempo').checked){ $('kbrTempo').checked = false; batArrancar(false); }
     R.todoOff();
     var LP = window.__LIVEPLAY; if(LP) sonando.forEach(function(h){ LP.noteOff(h); }); sonando.clear();
@@ -33556,8 +33656,8 @@ try{
         if(destino === 'page'){ var cx = typeof audioCtx !== 'undefined' ? audioCtx : null;
           if(cx && cx.state !== 'running') say('⚠ Chrome tiene el audio en pausa: hacé un clic en cualquier parte de la página y volvé a tocar.'); }
         if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
-        capUsuario(true, d[1]); ideaUsuario(true, d[1], d[2]); R.nota(true, d[1], d[2]);
-      } else if(st === 0x80 || st === 0x90){ capUsuario(false, d[1]); ideaUsuario(false, d[1]); R.nota(false, d[1]); }   // primero la idea: así el acorde se sostiene si la página sigue
+        rumboUsuario(true, d[1], d[2]); capUsuario(true, d[1]); ideaUsuario(true, d[1], d[2]); R.nota(true, d[1], d[2]);
+      } else if(st === 0x80 || st === 0x90){ rumboUsuario(false, d[1]); capUsuario(false, d[1]); ideaUsuario(false, d[1]); R.nota(false, d[1]); }   // primero la idea: así el acorde se sostiene si la página sigue
       else if(destino === 'live' && (st === 0xB0 || st === 0xE0)){ (R.unCanal ? [0] : [0, 1, 2]).forEach(function(c){ if(out) out.send([st | c, d[1], d[2]]); }); }  // pedal y pitch bend (solo Live): a los 3 canales
   }
   window.__kbrEntrada = entrada;   // para probar sin teclado: __kbrEntrada({data:[0x90, 48, 90]})
