@@ -32982,6 +32982,7 @@ try{
     <fieldset id="kbrSecIdea" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Tildado: cuando soltás el bajo o la melodía, la página sigue lo que tocaste recién (mismas notas y ritmo, con variaciones, dentro del set que suena) por lo menos un compás. Si volvés a tocar esa voz, manda lo tuyo y la página se calla al instante. Mientras sigue tu idea, el relleno del medio también ataca con ese ritmo."><input type="checkbox" id="kbrIdea"> Seguir mi idea</label></legend>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
         <label>con <select id="kbrIdeaVoz"><option value="ambos" selected>Los dos</option><option value="bajo">Bajo</option><option value="mel">Melodía</option></select></label>
+        <label title="Tildado (con bajo y melodía separados): cuando la página sigue tu bajo, puede usar también las notas que tocaste en la melodía (bajadas al registro del bajo). La melodía sigue usando solo sus propias notas."><input type="checkbox" id="kbrBajoMel"> El bajo usa también la melodía</label>
         <label title="Notas que entran con menos de esta diferencia (y se superponen) cuentan como un acorde, no como melodía. Más alto = junta acordes tocados más desparejos; muy alto puede juntar una melodía muy rápida.">Acorde si entran dentro de <input type="number" id="kbrAcMs" min="10" max="150" step="5" value="50" style="width:52px;"> ms</label>
         <label title="Tildado: la página sigue variando tu idea sin límite de compases, hasta que vuelvas a tocar esa voz (y al soltar sigue con la idea nueva), destildes, o aprietes Parar todo."><input type="checkbox" id="kbrInf"> Infinito</label>
         <span id="kbrIdeaInfo" style="opacity:.8;"></span>
@@ -32992,7 +32993,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 14 · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 15 · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33410,9 +33411,17 @@ try{
   function escala(k){
     var pcs = R.cur ? R.cur.pcs : capActivo() ? CAP.pcs.slice() : null, lo = k === 'bajo' || R.juntar ? 28 : R.corte, hi = k === 'bajo' ? R.corte - 1 : 96, out = [];
     if(!pcs){ pcs = []; IDEA.mem[k].forEach(function(x){ if(pcs.indexOf(x.n % 12) < 0) pcs.push(x.n % 12); }); }
+    // "El bajo usa también la melodía": el bajo sale de las notas que tocaste en el bajo Y en la melodía; la melodía,
+    // solo de las suyas (no al revés). Siempre notas tocadas por vos en los últimos 10 s (y del set capturado si está activo).
+    if(bajoConMel()){
+      var fuentes = k === 'bajo' ? IDEA.mem.bajo.concat(IDEA.mem.mel) : IDEA.mem.mel, prop = [];
+      fuentes.forEach(function(x){ var p = x.n % 12; if(prop.indexOf(p) < 0 && (!capActivo() || CAP.pcs.indexOf(p) >= 0)) prop.push(p); });
+      if(prop.length) pcs = prop;
+    }
     for(var m = lo; m <= hi; m++) if(pcs.indexOf(m % 12) >= 0) out.push(m);
     return out;
   }
+  function bajoConMel(){ return $('kbrBajoMel').checked && !R.juntar; }
   function cerca(sc, n){ var b = 0; for(var i = 1; i < sc.length; i++) if(Math.abs(sc[i] - n) < Math.abs(sc[b] - n)) b = i; return b; }
   function ideaProgramar(k){
     var mem = IDEA.mem[k]; if(!mem.length) return;
@@ -33495,13 +33504,14 @@ try{
       R.soltarMedio(); v.forEach(function(n){ R.enviar([0x90 | canal, n, vel]); }); R.medio = v.map(function(n){ return [canal, n]; });
     } });
   $('kbrInf').addEventListener('change', function(){ this.blur(); ideaInfo(); });
+  $('kbrBajoMel').addEventListener('change', function(){ this.blur(); });   // se aplica en la próxima nota que genere el bajo
   /* ---------- Juntar bajo y melodía ---------- (al cambiarla se cortan idea y notas: nada queda colgado ni mezclado) */
   $('kbrJuntar').addEventListener('change', function(){
     this.blur();
     ideaPararTodo(); R.todoOff(); IDEA.mem = { bajo: [], mel: [] }; IDEA.held = { bajo: new Map(), mel: new Map() };
     var LP = window.__LIVEPLAY; if(LP) sonando.forEach(function(h){ LP.noteOff(h); }); sonando.clear();
     R.juntar = this.checked; R.avisar(null);
-    $('kbrSplit').disabled = $('kbrLearn').disabled = $('kbrIdeaVoz').disabled = this.checked;
+    $('kbrSplit').disabled = $('kbrLearn').disabled = $('kbrIdeaVoz').disabled = $('kbrBajoMel').disabled = this.checked;
     $('kbrJuntarInfo').textContent = this.checked ? 'Una sola entrada: todo suena con el instrumento de Melodía (Live: canal 3); el relleno va debajo de tu nota más grave. El corte y "con Bajo / Melodía / Los dos" no se usan.' : 'Apagado: abajo del corte es bajo, arriba es melodía.';
     ideaInfo();
   });   // al destildar, termina al cerrar el ciclo en curso (si ya pasó 1 compás)
@@ -33558,7 +33568,16 @@ try{
   }
   $('kbrIn').addEventListener('change', function(){ usar(); this.blur(); });
   $('kbrOut').addEventListener('change', function(){ usar(); this.blur(); });
+  // Armonía (el relleno) con Electric piano en esta versión: se pone al abrir el recuadro, en el selector del Mixer
+  // (se puede volver a cambiar ahí). Solo la primera vez que se abre.
+  var epPuesto = false;
+  function ponerEpiano(){
+    if(epPuesto) return; epPuesto = true;
+    var el = document.getElementById('harmonyPresetSelect');
+    if(el && Array.prototype.some.call(el.options, function(o){ return o.value === 'epiano'; })){ el.value = 'epiano'; el.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
   $('kbrBtn').addEventListener('click', function(){
+    if(!on) ponerEpiano();
     on = !on; this.setAttribute('aria-pressed', String(on)); $('kbrBody').hidden = !on;
     if(!on){ R.todoOff(); if(inp) inp.onmidimessage = null; return; }
     if(!navigator.requestMIDIAccess) return say('Este navegador no tiene MIDI. Usá Chrome.');
