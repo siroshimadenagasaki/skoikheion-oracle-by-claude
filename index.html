@@ -23166,12 +23166,16 @@ function runAnalysis() {
     // Rumbo: genera una canción con el motor de Composer (regenerateConsola: el mismo que usa Play con el set del reloj)
     // sobre el set pcs, y devuelve sus eventos. OJO: deja esa canción cargada en la página (piano roll, título).
     // El set del reloj se restaura después.
-    function generarCancion(pcs){
-      var antes = Array.from(selected), t = performance.now();
+    // seed (opcional): mientras genera, Math.random pasa a ser un generador con semilla (mulberry32), así la misma
+    // semilla repite los mismos sorteos. Si el set cambia la cantidad de sorteos, la secuencia se corre y se parece menos.
+    function generarCancion(pcs, seed){
+      var antes = Array.from(selected), t = performance.now(), rnd0 = Math.random;
+      if(seed != null){ var a = seed >>> 0; Math.random = function(){ a = (a + 0x6D2B79F5) >>> 0; var x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
       try{
         selected.clear(); pcs.forEach(function(p){ selected.add(p); });
         regenerateConsola();
       } finally {
+        Math.random = rnd0;
         selected.clear(); antes.forEach(function(p){ selected.add(p); });
       }
       var copia = function(a){ return (a || []).map(function(ev){ return { midi: ev.midi, startBeat: ev.startBeat, durBeats: ev.durBeats, vel: ev.vel }; }).filter(function(ev){ return isFinite(ev.midi) && isFinite(ev.startBeat); }); };
@@ -32990,6 +32994,8 @@ try{
     <fieldset id="kbrSecRumbo" style="margin:10px 0 0;padding:6px 10px 8px;border:1px solid rgba(201,162,74,.45);border-radius:10px;"><legend style="padding:0 6px;font-weight:600;"><label title="Modo test: la página toca sin parar un solo instrumento (el de Melodía) a tempo fijo, entre tus notas. Cada nota que tocás se compara con las anteriores y cambia el rumbo (set, registro, densidad, intensidad); la música gira de a poco hacia ese rumbo en el tiempo de giro."><input type="checkbox" id="kbrRumbo"> Rumbo (test): el motor de Composer toca entre tus notas</label></legend>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
         <label>BPM <input type="number" id="kbrRumboBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
+        <label title="Modificar: con cada nota nueva se cambian solo las notas de la canción que no entran en el set nuevo; el ritmo, la forma y el contorno quedan. Regenerar: el motor escribe otra canción con la misma semilla (medido: conserva poco).">Con nota nueva <select id="kbrRumboModo"><option value="mod" selected>Modificar la canción</option><option value="regen">Regenerar (misma semilla)</option></select></label>
+        <button type="button" id="kbrRumboNueva" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#127922; Canción nueva</button>
         <label>Toca la pista <select id="kbrRumboPista"><option value="melody" selected>Melodía</option><option value="bass">Bajo</option></select> de la canción</label>
         <label>Giro <input type="range" id="kbrGiro" min="0.2" max="10" step="0.1" value="3" style="width:110px;vertical-align:middle;"> <span id="kbrGiroVal">3.0 s</span></label>
       </div>
@@ -33017,7 +33023,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 17 · Rumbo con el motor de Composer · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 18 · Rumbo: modificar antes que regenerar + semilla · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33348,18 +33354,42 @@ try{
      Giro gradual: en "Giro" segundos, cada tiempo (negra) pasa a sonar de la canción nueva con probabilidad creciente
      (0% → 100%); las dos canciones van alineadas en el mismo pulso. Registro: las notas se corren de octava hacia tu
      última nota. Intensidad: tu velocity escala la del motor. Nada queda sonando al apagar o con Parar todo. */
-  var RB = { timer: null, t0: 0, beatHecho: 0, A: null, B: null, desde: 0, fuente: {}, sonando: new Map(), ultN: null, ultT: 0, apretadas: 0, pausaHasta: 0, centro: 72, vel: 1, gen: 0 };
+  var RB = { seed: null, orig: null, timer: null, t0: 0, beatHecho: 0, A: null, B: null, desde: 0, fuente: {}, sonando: new Map(), ultN: null, ultT: 0, apretadas: 0, pausaHasta: 0, centro: 72, vel: 1, gen: 0 };
   function rbBpm(){ var v = parseInt($('kbrRumboBpm').value, 10); return (v >= 40 && v <= 240) ? v : 100; }
   function rbGiro(){ return Math.max(0.2, +$('kbrGiro').value || 3) * 1000; }
   function rbCancion(pcs, nombre){
     var LP = window.__LIVEPLAY; if(!LP || !LP.generarCancion) return null;
-    var g = LP.generarCancion(pcs), pista = $('kbrRumboPista').value === 'bass' ? g.bass : g.melody;
+    var g = LP.generarCancion(pcs, RB.seed), pista = $('kbrRumboPista').value === 'bass' ? g.bass : g.melody;
     if(!pista.length) pista = g.melody.length ? g.melody : g.bass;
     if(!pista.length) return null;
     pista.sort(function(x, y){ return x.startBeat - y.startBeat; });
     var off = Math.floor(pista[0].startBeat / 4) * 4, largo = Math.max(4, Math.ceil((g.beats - off) / 4) * 4);   // salta la intro muda
     RB.gen++;
-    return { ev: pista, off: off, largo: largo, pcs: pcs.slice(), nombre: nombre, ms: g.ms, bars: g.bars, n: RB.gen };
+    return { ev: pista, off: off, largo: largo, pcs: pcs.slice(), nombre: nombre, ms: g.ms, bars: g.bars, n: RB.gen, como: 'generada' };
+  }
+  // Modificar (lo preferido): la MISMA canción original, con el mismo ritmo, duraciones, forma y contorno; solo se mueven
+  // las notas que no están en el set nuevo, a la más cercana que sí está, respetando si la melodía subía o bajaba.
+  // Siempre se parte de la canción original (no de la última modificada), así el carácter no se va gastando.
+  function rbModificar(orig, pcs, nombre){
+    var t = performance.now(), po = null, pn = null, en = function(m){ return pcs.indexOf(((m % 12) + 12) % 12) >= 0; };
+    var ev = orig.ev.map(function(e){
+      var m = e.midi, nuevo = m;
+      if(!en(m)){
+        var cands = [];
+        for(var d = 1; d <= 6; d++){ if(en(m + d)) cands.push(m + d); if(en(m - d)) cands.push(m - d); }
+        if(cands.length){
+          nuevo = cands[0];
+          if(po !== null && pn !== null && m !== po){
+            var sube = m > po, ok = cands.filter(function(c){ return (c > pn) === sube && c !== pn; });
+            if(ok.length) nuevo = ok[0];
+          }
+        }
+      }
+      po = m; pn = nuevo;
+      return { midi: nuevo, startBeat: e.startBeat, durBeats: e.durBeats, vel: e.vel };
+    });
+    var cambiadas = ev.filter(function(e, i){ return e.midi !== orig.ev[i].midi; }).length;
+    return { ev: ev, off: orig.off, largo: orig.largo, pcs: pcs.slice(), nombre: nombre, ms: Math.round((performance.now() - t) * 10) / 10, bars: orig.bars, n: orig.n, como: 'modificada (' + cambiadas + ' de ' + ev.length + ' notas movidas)' };
   }
   function rbP(){ return RB.B ? Math.min(1, (performance.now() - RB.desde) / rbGiro()) : 1; }
   function rumboUsuario(on, n, v){
@@ -33375,7 +33405,9 @@ try{
     var need = prev !== null && prev % 12 !== pc ? [prev % 12] : [], e = null;
     try{ e = elegirCreaturA(DEP, pc, need, maxNotas()) || elegirCreaturA(DEP, pc, [], maxNotas()); }catch(_e){}
     var pcs = e ? e.pcs.slice() : [pc, (pc + 4) % 12, (pc + 7) % 12], nombre = e ? e.e.code + ' ' + e.e.name : 'triada de ' + NOMBRES[pc];
-    var c = rbCancion(pcs, nombre); if(!c) return;
+    var c = $('kbrRumboModo').value === 'regen' || !RB.orig ? rbCancion(pcs, nombre) : rbModificar(RB.orig, pcs, nombre);
+    if(!c) return;
+    if(c.como === 'generada') RB.orig = c;
     RB.B = c; RB.desde = now; RB.fuente = {};
   }
   function rbCallar(){ RB.sonando.forEach(function(t, m){ clearTimeout(t); R.enviar([0x80 | R.ch(2), m, 0]); }); RB.sonando.clear(); }
@@ -33407,7 +33439,7 @@ try{
   function rbMostrar(){
     var c = RB.B || RB.A, p = rbP();
     $('kbrRumboInfo').textContent = !c ? 'Sin canción (el motor no devolvió notas)' :
-      'Motor de Composer · canción ' + c.n + ' (' + c.bars + ' compases, generada en ' + c.ms + ' ms) · set ' + c.nombre + ' · ' + c.pcs.map(function(x){ return NOMBRES[x]; }).join(' ') + (RB.B ? ' · giro ' + Math.round(p * 100) + '%' : '');
+      'Motor de Composer · canción ' + c.n + ' ' + c.como + ' (' + c.bars + ' compases, ' + c.ms + ' ms) · semilla ' + RB.seed + ' · set ' + c.nombre + ' · ' + c.pcs.map(function(x){ return NOMBRES[x]; }).join(' ') + (RB.B ? ' · giro ' + Math.round(p * 100) + '%' : '');
     var otros = [];
     if(R.rellenoOn) otros.push('Relleno'); if($('kbrIdea').checked) otros.push('Seguir mi idea'); if($('kbrTempo').checked) otros.push('Tempo y batería');
     $('kbrRumboAviso').textContent = (otros.length ? 'Para probar con un solo instrumento, apagá: ' + otros.join(', ') + '. ' : 'Suena un solo instrumento: el de Melodía' + (destino === 'live' ? ' (Live: canal 3). ' : ' del Mixer. ')) + 'Cada canción nueva queda cargada en Composer (piano roll).';
@@ -33417,12 +33449,14 @@ try{
     if(!$('kbrRumbo').checked){ $('kbrRumboInfo').textContent = '—'; $('kbrRumboAviso').textContent = ''; return; }
     try{ if(typeof getAudioCtx === 'function'){ var c = getAudioCtx(); if(c && c.state !== 'running') c.resume(); } }catch(_e){}
     RB.B = null; RB.fuente = {}; RB.ultN = null; RB.centro = 72; RB.vel = 1;
-    RB.A = rbCancion([0, 4, 7], 'Do mayor (arranque)');
+    if(RB.seed == null) RB.seed = (Math.random() * 1e6) | 0;
+    RB.A = rbCancion([0, 4, 7], 'Do mayor (arranque)'); RB.orig = RB.A;
     RB.t0 = performance.now() + 80; RB.beatHecho = 0;
     RB.timer = setInterval(rbTick, 25); rbTick();
   }
   $('kbrRumbo').addEventListener('change', function(){ this.blur(); rbArrancar(); });
   $('kbrRumboBpm').addEventListener('change', function(){ if($('kbrRumbo').checked){ RB.t0 = performance.now() + 50; RB.beatHecho = 0; RB.fuente = {}; } });
+  $('kbrRumboNueva').addEventListener('click', function(){ this.blur(); RB.seed = (Math.random() * 1e6) | 0; if($('kbrRumbo').checked) rbArrancar(); });
   $('kbrRumboPista').addEventListener('change', function(){ this.blur(); if($('kbrRumbo').checked) rbArrancar(); });
   $('kbrGiro').addEventListener('input', function(){ $('kbrGiroVal').textContent = (+this.value).toFixed(1) + ' s'; });
 
