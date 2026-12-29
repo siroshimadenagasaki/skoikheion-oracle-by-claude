@@ -32998,6 +32998,7 @@ try{
         <label title="Tildado (con Modificar): ante una nota nueva se elige, entre los sets del índice que la contienen, el que deja quietas más notas de la canción. Destildado: sorteo por jerarquía como CreaturA."><input type="checkbox" id="kbrRumboCerca"> Set parecido (mueve menos notas)</label>
         <button type="button" id="kbrRumboNueva" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#127922; Canción nueva</button>
         <label title="Tildado: suenan todas las pistas de la canción (Melodía, Bajo, Armonía y batería) y en cada canción nueva se sortean los instrumentos como en CreaturA. Las notas nuevas modifican todas las voces. Destildado: una sola pista, como antes."><input type="checkbox" id="kbrRumboInstr"> Instrumentación CreaturA</label>
+        <label title="Con Instrumentación CreaturA: tildado (por defecto), la melodía la hacés vos y el motor toca bajo, armonía y batería. Destildado, el motor toca también su melodía. Sin Instrumentación no actúa."><input type="checkbox" id="kbrRumboYoMel" checked> La melodía la hago yo</label>
         <label>Toca la pista <select id="kbrRumboPista"><option value="melody" selected>Melodía</option><option value="bass">Bajo</option></select> de la canción</label>
       </div>
       <div id="kbrRumboInfo" style="text-align:center;margin-top:6px;font-size:15px;">&mdash;</div>
@@ -33048,7 +33049,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 22 · Rumbo sin cortes, sin giro · Control por CC · Rumbo: instrumentación CreaturA · set parecido · modificar antes que regenerar · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 23 · La melodía la hago yo · Rumbo sin cortes, sin giro · Control por CC · Rumbo: instrumentación CreaturA · set parecido · modificar antes que regenerar · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33173,7 +33174,7 @@ try{
   Relleno.prototype.ch = function(n){ return this.unCanal ? 0 : n; };
   Relleno.prototype.nota = function(on, n, v){
     if(on){
-      var esBajo = !this.juntar && n < this.corte;   // juntas: todo va como melodía (canal 3 / instrumento de Melodía)
+      var esBajo = !this.juntar && !this.todoMel && n < this.corte;   // todoMel: Rumbo con "La melodía la hago yo" (todas tus notas son melodía)   // juntas: todo va como melodía (canal 3 / instrumento de Melodía)
       var canal = esBajo ? this.ch(1) : this.ch(2);
       (esBajo ? this.bajos : this.melos).set(n, v);
       if(!esBajo && !this.juntar) this.ultMel = n;
@@ -33508,7 +33509,8 @@ try{
       var k = Math.floor(RB.beatHecho), c = RB.A;
       if(c){
         var pos = c.off + (k % c.largo);   // las dos canciones alineadas en el mismo pulso
-        c.pistas.forEach(function(pi){ pi.ev.forEach(function(ev){ if(ev.startBeat >= pos && ev.startBeat < pos + 1){ var tms = RB.t0 + (k + ev.startBeat - pos) * spb; if(tms > performance.now() - 30) rbTocar(ev, tms, spb, pi); } }); });
+        var yoMel = $('kbrRumboInstr').checked && $('kbrRumboYoMel').checked;
+        c.pistas.forEach(function(pi){ if(yoMel && pi.ch === 2) return; pi.ev.forEach(function(ev){ if(ev.startBeat >= pos && ev.startBeat < pos + 1){ var tms = RB.t0 + (k + ev.startBeat - pos) * spb; if(tms > performance.now() - 30) rbTocar(ev, tms, spb, pi); } }); });
         if(c.bat && $('kbrRumboInstr').checked){ var bp = k % (c.bat.beats || c.largo); c.bat.evs.forEach(function(ev){ if(ev.startBeat >= bp && ev.startBeat < bp + 1){ var tms = RB.t0 + (k + ev.startBeat - bp) * spb; if(tms > performance.now() - 30) rbGolpe(ev, tms); } }); }
       }
       RB.beatHecho = k + 1;
@@ -33523,6 +33525,7 @@ try{
     if(R.rellenoOn) otros.push('Relleno'); if($('kbrIdea').checked) otros.push('Seguir mi idea'); if($('kbrTempo').checked) otros.push('Tempo y batería');
     var full = $('kbrRumboInstr').checked;
     $('kbrRumboAviso').textContent = (otros.length ? 'Para escuchar solo a Rumbo, apagá: ' + otros.join(', ') + '. ' : '') +
+      (full && $('kbrRumboYoMel').checked ? 'La melodía es la tuya: el motor toca bajo, armonía y batería' + (destino === 'live' ? ' (Live: armonía canal 1, bajo canal 2, batería canal 10; tu melodía por el canal 3). ' : '. ') : '') +
       (full ? (destino === 'live' ? 'Live: Armonía canal 1, Bajo canal 2, Melodía canal 3, batería canal 10; el timbre lo pone cada pista de Live (el sorteo de instrumentos solo cambia la página). ' : 'Suenan Melodía, Bajo, Armonía y batería con los instrumentos sorteados del Mixer (los "Double" no suenan acá). ')
             : (otros.length ? '' : 'Suena un solo instrumento: el de Melodía' + (destino === 'live' ? ' (Live: canal 3). ' : ' del Mixer. '))) +
       'Cada canción nueva queda cargada en Composer (piano roll).';
@@ -33550,6 +33553,7 @@ try{
   $('kbrRumboBpm').addEventListener('change', function(){ if($('kbrRumbo').checked) rbReanclar(); });
   $('kbrRumboNueva').addEventListener('click', function(){ this.blur(); RB.seed = (Math.random() * 1e6) | 0; if($('kbrRumbo').checked) rbSeguir(); });
   $('kbrRumboPista').addEventListener('change', function(){ this.blur(); if($('kbrRumbo').checked) rbSeguir(); });
+  $('kbrRumboYoMel').addEventListener('change', function(){ this.blur(); rbMostrar(); });
   $('kbrRumboInstr').addEventListener('change', function(){ this.blur(); if($('kbrRumbo').checked) rbSeguir(); });
 
   /* ---------- Control por CC (test) ----------
@@ -33835,6 +33839,7 @@ try{
         if(destino === 'page'){ var cx = typeof audioCtx !== 'undefined' ? audioCtx : null;
           if(cx && cx.state !== 'running') say('⚠ Chrome tiene el audio en pausa: hacé un clic en cualquier parte de la página y volvé a tocar.'); }
         if(aprender){ aprender = false; R.corte = Math.max(36, Math.min(84, d[1])); $('kbrSplit').value = R.corte; ls('kbrSplit', R.corte); estado(); return; }
+        R.todoMel = $('kbrRumbo').checked && $('kbrRumboInstr').checked && $('kbrRumboYoMel').checked;
         rumboUsuario(true, d[1], d[2]); capUsuario(true, d[1]); ideaUsuario(true, d[1], d[2]); R.nota(true, d[1], d[2]);
       } else if(st === 0x80 || st === 0x90){ rumboUsuario(false, d[1]); capUsuario(false, d[1]); ideaUsuario(false, d[1]); R.nota(false, d[1]); }   // primero la idea: así el acorde se sostiene si la página sigue
       else if(st === 0xB0 && ccEntrada(d)){}   // Control por CC (test)
