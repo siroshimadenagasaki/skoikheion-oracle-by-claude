@@ -32995,6 +32995,7 @@ try{
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;">
         <label>BPM <input type="number" id="kbrRumboBpm" min="40" max="240" step="1" value="100" style="width:64px;"></label>
         <label title="Modificar: con cada nota nueva se cambian solo las notas de la canción que no entran en el set nuevo; el ritmo, la forma y el contorno quedan. Regenerar: el motor escribe otra canción con la misma semilla (medido: conserva poco).">Con nota nueva <select id="kbrRumboModo"><option value="mod" selected>Modificar la canción</option><option value="regen">Regenerar (misma semilla)</option></select></label>
+        <label title="Tildado (con Modificar): ante una nota nueva se elige, entre los sets del índice que la contienen, el que deja quietas más notas de la canción. Destildado: sorteo por jerarquía como CreaturA."><input type="checkbox" id="kbrRumboCerca"> Set parecido (mueve menos notas)</label>
         <button type="button" id="kbrRumboNueva" style="padding:4px 10px;border-radius:8px;border:1px solid var(--gold,#c9a24a);background:transparent;color:inherit;cursor:pointer;">&#127922; Canción nueva</button>
         <label>Toca la pista <select id="kbrRumboPista"><option value="melody" selected>Melodía</option><option value="bass">Bajo</option></select> de la canción</label>
         <label>Giro <input type="range" id="kbrGiro" min="0.2" max="10" step="0.1" value="3" style="width:110px;vertical-align:middle;"> <span id="kbrGiroVal">3.0 s</span></label>
@@ -33023,7 +33024,7 @@ try{
     <div id="kbrLast" style="margin-top:4px;text-align:center;opacity:.85;">Todavía no llegó ninguna nota del teclado.</div>
     <div id="kbrDiag" style="margin-top:4px;text-align:center;opacity:.85;"></div>
     <div id="kbrLat" style="margin-top:4px;text-align:center;opacity:.85;"></div>
-    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 18 · Rumbo: modificar antes que regenerar + semilla · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
+    <div style="margin-top:4px;text-align:center;opacity:.5;font-size:11px;">versión 19 · Rumbo: set parecido · modificar antes que regenerar · E.Piano en Armonía + el bajo usa la melodía · acordes en Seguir mi idea · secciones (Juntar bajo y melodía / Relleno / Capturar mi set / Tempo y batería / Seguir mi idea + Infinito) + Parar todo</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">El set del medio se elige con la regla de CreaturA: solo sets del índice del libro, más probable cuanto mayor jerarquía, de 3 hasta el máximo de notas del slider de Random Fill, y respetando el dial de Disonancia si está tildado. Solo sets que contengan tu bajo y tu melodía.</div>
     <div style="margin-top:6px;text-align:center;opacity:.7;">P&aacute;gina: el bajo suena con el instrumento de Bajo del mixer, la melod&iacute;a con el de Melod&iacute;a y el relleno con el de Armon&iacute;a (sus vol&uacute;menes tambi&eacute;n). Live: bajo canal 2, melod&iacute;a 3, relleno 1 (igual que MIDI INSTRUMENT), una pista por canal con MIDI From = IAC, armada o Monitor = In. Nunca suenan las dos juntas.</div>
   </div>
@@ -33403,12 +33404,42 @@ try{
     var actual = RB.A;
     if(actual && actual.pcs.indexOf(pc) >= 0) return;   // refuerza: la canción sigue
     var need = prev !== null && prev % 12 !== pc ? [prev % 12] : [], e = null;
-    try{ e = elegirCreaturA(DEP, pc, need, maxNotas()) || elegirCreaturA(DEP, pc, [], maxNotas()); }catch(_e){}
+    if($('kbrRumboCerca').checked && RB.orig && $('kbrRumboModo').value !== 'regen') e = rbSetParecido(pc, need);
+    try{ if(!e) e = elegirCreaturA(DEP, pc, need, maxNotas()) || elegirCreaturA(DEP, pc, [], maxNotas()); }catch(_e){}
     var pcs = e ? e.pcs.slice() : [pc, (pc + 4) % 12, (pc + 7) % 12], nombre = e ? e.e.code + ' ' + e.e.name : 'triada de ' + NOMBRES[pc];
     var c = $('kbrRumboModo').value === 'regen' || !RB.orig ? rbCancion(pcs, nombre) : rbModificar(RB.orig, pcs, nombre);
     if(!c) return;
     if(c.como === 'generada') RB.orig = c;
     RB.B = c; RB.desde = now; RB.fuente = {};
+  }
+  // Casilla "Set parecido": entre los sets del índice (3 hasta el máximo de Random Fill, dial de Disonancia) que contienen
+  // tu nota (y la anterior si se puede), gana el que deja quietas más notas de la canción original (= menos notas movidas).
+  // Empates: se sortea por jerarquía, como CreaturA.
+  function rbSetParecido(pc, need){
+    var cuenta = {}; RB.orig.ev.forEach(function(e){ var p = ((e.midi % 12) + 12) % 12; cuenta[p] = (cuenta[p] || 0) + 1; });
+    function buscar(req){
+      var mejor = [], max = -1;
+      for(var card = 3; card <= maxNotas(); card++){
+        var pool = setsByHierarchy(card);
+        if(window.DISS && DISS.on && DISS.on()) pool = DISS.near(pool, function(e){ var q = setHierarchyPcs(e.code, 0); return q ? DISS.pos(q) : 50; }, 3);
+        pool.forEach(function(e){
+          var vistos = {};
+          for(var t = 0; t < 12; t++){
+            var q = setHierarchyPcs(e.code, t); if(!q) return;
+            var k = q.join(','); if(vistos[k]) continue; vistos[k] = 1;
+            if(!req.every(function(x){ return q.indexOf(x) >= 0; })) continue;
+            var quietas = q.reduce(function(a, x){ return a + (cuenta[x] || 0); }, 0);
+            if(quietas > max){ max = quietas; mejor = []; }
+            if(quietas === max) mejor.push({ e: e, pcs: q, w: setHierarchyWeight(e) });
+          }
+        });
+      }
+      return mejor;
+    }
+    var c = buscar([pc].concat(need)); if(!c.length) c = buscar([pc]); if(!c.length) return null;
+    var r = Math.random() * c.reduce(function(a, x){ return a + x.w; }, 0);
+    for(var i = 0; i < c.length; i++){ r -= c[i].w; if(r < 0) return c[i]; }
+    return c[c.length - 1];
   }
   function rbCallar(){ RB.sonando.forEach(function(t, m){ clearTimeout(t); R.enviar([0x80 | R.ch(2), m, 0]); }); RB.sonando.clear(); }
   function rbOctava(m){ var lo = RB.centro - 9, hi = RB.centro + 14; while(m > hi && m - 12 >= 24) m -= 12; while(m < lo && m + 12 <= 108) m += 12; return m; }
